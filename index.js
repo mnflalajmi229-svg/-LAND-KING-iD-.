@@ -1317,6 +1317,78 @@ client.on(Events.MessageCreate, async message => {
 });
 
 // ================================
+// LAND KING | حجز المقاعد بالإيموجي
+// ================================
+
+client.on(Events.MessageReactionAdd, async (reaction, user) => {
+  try {
+    if (user.bot) return;
+
+    if (reaction.partial) await reaction.fetch();
+    if (reaction.message.partial) await reaction.message.fetch();
+
+    const message = reaction.message;
+
+    if (!message.guild) return;
+
+    const flight = db.prepare(`
+      SELECT * FROM flights WHERE message_id = ?
+    `).get(message.id);
+
+    if (!flight) return;
+
+    const emoji = reaction.emoji.id
+      ? `<:${reaction.emoji.name}:${reaction.emoji.id}>`
+      : reaction.emoji.name;
+
+    if (emoji !== '<:BlackCity1:1570982514460205229>') {
+      return reaction.users.remove(user.id).catch(() => {});
+    }
+
+    if (flight.closed) {
+      await reaction.users.remove(user.id).catch(() => {});
+      return;
+    }
+
+    const alreadyBooked = db.prepare(`
+      SELECT 1 FROM passengers
+      WHERE flight_id = ? AND user_id = ?
+    `).get(flight.id, user.id);
+
+    if (alreadyBooked) return;
+
+    const count = passengers.all(flight.id).length;
+
+    if (count >= flight.seats) {
+      await reaction.users.remove(user.id).catch(() => {});
+
+      return user.send({
+        embeds: [
+          new EmbedBuilder()
+            .setColor('#D6AD55')
+            .setTitle('LAND KING | حجز الرحلات')
+            .setDescription('❌ عذراً، اكتملت مقاعد هذه الرحلة.')
+        ]
+      }).catch(() => {});
+    }
+
+    addPassenger.run(flight.id, user.id);
+
+    await user.send({
+      embeds: [
+        new EmbedBuilder()
+          .setColor('#D6AD55')
+          .setTitle('LAND KING | تأكيد الحجز')
+          .setDescription(`✅ تم حجز مقعدك بنجاح في الرحلة رقم **${flight.id}**.`)
+          .setTimestamp()
+      ]
+    }).catch(() => {});
+
+  } catch (error) {
+    console.error('Flight Reaction Error:', error);
+  }
+});
+// ================================
 // LAND KING | تشغيل البوت
 // ================================
 
