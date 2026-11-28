@@ -867,7 +867,17 @@ client.on(Events.MessageCreate, async message => {
 });
 
 
-// أزرار التكتات
+// ================================
+// LAND KING | أزرار التكتات
+// ================================
+
+function ticketPanel(title, description) {
+  return new EmbedBuilder()
+    .setColor('#D6AD55')
+    .setTitle(`LAND KING | ${title}`)
+    .setDescription(description)
+    .setTimestamp();
+}
 
 client.on(Events.InteractionCreate, async interaction => {
   if (!interaction.isButton()) return;
@@ -878,24 +888,24 @@ client.on(Events.InteractionCreate, async interaction => {
 
     if (!guild) {
       return interaction.reply({
-        content: '❌ هذا الزر يعمل داخل السيرفر فقط.',
+        embeds: [ticketPanel('نظام التكتات', '❌ هذا الزر يعمل داخل السيرفر فقط.')],
         ephemeral: true
       });
     }
 
     // فتح تكت جديد
-
     if (ticketTypes[interaction.customId.replace('ticket_', '')]) {
       const type = interaction.customId.replace('ticket_', '');
 
       const existing = guild.channels.cache.find(channel =>
         channel.type === 0 &&
-        channel.topic?.includes(`LAND_KING_TICKET|owner=${interaction.user.id}`)
+        channel.topic?.includes(`LAND_KING_TICKET|owner=${interaction.user.id}`) &&
+        channel.topic?.includes('status=open')
       );
 
       if (existing) {
         return interaction.reply({
-          content: `❌ لديك تكت مفتوح بالفعل: ${existing}`,
+          embeds: [ticketPanel('نظام التكتات', `❌ لديك تكت مفتوح بالفعل:\n${existing}`)],
           ephemeral: true
         });
       }
@@ -934,27 +944,12 @@ client.on(Events.InteractionCreate, async interaction => {
         ]
       });
 
-      const ticketEmbed = new EmbedBuilder()
-        .setColor('#D6AD55')
-        .setTitle('LAND KING | تكت جديد')
-        .setDescription(
-          `مرحباً ${interaction.user}\n\n` +
-          `📌 نوع التكت: **${ticketTypes[type]}**\n` +
-          'يرجى كتابة طلبك وانتظار الرد.'
-        )
-        .setTimestamp();
+      const ticketEmbed = ticketPanel(
+        'تكت جديد',
+        `مرحباً ${interaction.user}\n\n📌 نوع التكت: **${ticketTypes[type]}**\n\nيرجى كتابة طلبك هنا.`
+      );
 
       const controls = new ActionRowBuilder().addComponents(
-        new ButtonBuilder()
-          .setCustomId('ticket_claim')
-          .setLabel('استلام التكت')
-          .setStyle(ButtonStyle.Success),
-
-        new ButtonBuilder()
-          .setCustomId('ticket_release')
-          .setLabel('ترك الاستلام')
-          .setStyle(ButtonStyle.Secondary),
-
         new ButtonBuilder()
           .setCustomId('ticket_close')
           .setLabel('إغلاق التكت')
@@ -968,7 +963,7 @@ client.on(Events.InteractionCreate, async interaction => {
       });
 
       return interaction.reply({
-        content: `✅ تم فتح تكتك: ${channel}`,
+        embeds: [ticketPanel('تم فتح التكت', `✅ تم فتح تكتك بنجاح:\n${channel}`)],
         ephemeral: true
       });
     }
@@ -977,70 +972,26 @@ client.on(Events.InteractionCreate, async interaction => {
 
     if (!channel || !channel.topic?.startsWith('LAND_KING_TICKET|')) {
       return interaction.reply({
-        await interaction.reply({
-  embeds: [
-    new EmbedBuilder()
-      .setColor('#D6AD55')
-      .setTitle('LAND KING | نظام التكتات')
-      .setDescription('❌ هذه القناة ليست تكت تابعاً للبوت.')
-      .setTimestamp()
-  ],
-  ephemeral: true
-});
-
-    const ownerId = getTicketOwner(channel);
-
-    // استلام التكت
-
-    if (interaction.customId === 'ticket_claim') {
-      if (getTicketStatus(channel) === 'closed') {
-        return interaction.reply({
-          content: '❌ هذا التكت مغلق.',
-          ephemeral: true
-        });
-      }
-
-      const claimed = getTicketClaim(channel);
-
-      if (claimed !== 'none') {
-        return interaction.reply({
-          content: `❌ التكت مستلم بالفعل من <@${claimed}>.`,
-          ephemeral: true
-        });
-      }
-
-      await updateTicketTopic(channel, 'claimed', interaction.user.id);
-
-      return interaction.reply({
-        content: `✅ تم استلام التكت بواسطة ${interaction.user}.`
+        embeds: [ticketPanel('نظام التكتات', '❌ هذه القناة ليست تكت تابعاً للبوت.')],
+        ephemeral: true
       });
     }
 
-    // ترك استلام التكت
+    const ownerId = getTicketOwner(channel);
 
-    if (interaction.customId === 'ticket_release') {
-      const claimed = getTicketClaim(channel);
-
-      if (claimed !== interaction.user.id) {
-        return interaction.reply({
-          content: '❌ أنت لست مستلم هذا التكت.',
-          ephemeral: true
-        });
-      }
-
-      await updateTicketTopic(channel, 'claimed', 'none');
-
+    // التكت خاص بصاحبه فقط
+    if (interaction.user.id !== ownerId) {
       return interaction.reply({
-        content: '✅ تم ترك استلام التكت.'
+        embeds: [ticketPanel('نظام التكتات', '❌ هذا التكت خاص بصاحبه.')],
+        ephemeral: true
       });
     }
 
     // إغلاق التكت
-
     if (interaction.customId === 'ticket_close') {
       if (getTicketStatus(channel) === 'closed') {
         return interaction.reply({
-          content: '❌ التكت مغلق بالفعل.',
+          embeds: [ticketPanel('إغلاق التكت', '❌ التكت مغلق بالفعل.')],
           ephemeral: true
         });
       }
@@ -1049,9 +1000,9 @@ client.on(Events.InteractionCreate, async interaction => {
 
       await channel.permissionOverwrites.edit(ownerId, {
         SendMessages: false
-      }).catch(() => {});
+      });
 
-      const closedRow = new ActionRowBuilder().addComponents(
+      const deleteRow = new ActionRowBuilder().addComponents(
         new ButtonBuilder()
           .setCustomId('ticket_delete')
           .setLabel('حذف التكت')
@@ -1059,16 +1010,22 @@ client.on(Events.InteractionCreate, async interaction => {
       );
 
       return interaction.reply({
-        content: '🔒 تم إغلاق التكت.',
-        components: [closedRow]
+        embeds: [ticketPanel('إغلاق التكت', '🔒 تم إغلاق التكت بنجاح.')],
+        components: [deleteRow]
       });
     }
 
     // حذف التكت
-
     if (interaction.customId === 'ticket_delete') {
+      if (getTicketStatus(channel) !== 'closed') {
+        return interaction.reply({
+          embeds: [ticketPanel('حذف التكت', '❌ أغلق التكت أولاً.')],
+          ephemeral: true
+        });
+      }
+
       await interaction.reply({
-        content: '🗑️ سيتم حذف التكت خلال لحظات.'
+        embeds: [ticketPanel('حذف التكت', '🗑️ سيتم حذف التكت خلال لحظات.')]
       });
 
       return setTimeout(() => {
@@ -1079,15 +1036,19 @@ client.on(Events.InteractionCreate, async interaction => {
   } catch (error) {
     console.error('Ticket Error:', error);
 
+    const errorPanel = ticketPanel(
+      'حدث خطأ',
+      '❌ حدث خطأ أثناء تنفيذ العملية.'
+    );
+
     if (!interaction.replied && !interaction.deferred) {
       await interaction.reply({
-        content: '❌ حدث خطأ أثناء تنفيذ العملية.',
+        embeds: [errorPanel],
         ephemeral: true
       }).catch(() => {});
     }
   }
 });
-
 // ================================
 // LAND KING | نظام التقديمات
 // ================================
