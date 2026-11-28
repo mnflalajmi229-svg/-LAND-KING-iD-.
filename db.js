@@ -1,4 +1,3 @@
-
 const Database = require('better-sqlite3');
 const path = require('node:path');
 const fs = require('node:fs');
@@ -11,22 +10,30 @@ db.pragma('journal_mode = WAL');
 
 db.exec(`
 CREATE TABLE IF NOT EXISTS flights (
-  id TEXT PRIMARY KEY, channel_id TEXT NOT NULL, message_id TEXT,
-  captain_id TEXT NOT NULL, captain_psn TEXT NOT NULL,
-  copilot_id TEXT NOT NULL, copilot_psn TEXT NOT NULL,
-  flight_time TEXT NOT NULL, boarding_time TEXT NOT NULL,
-  takeoff_time TEXT NOT NULL, seats INTEGER NOT NULL DEFAULT 99,
+  id TEXT PRIMARY KEY,
+  channel_id TEXT NOT NULL,
+  message_id TEXT,
+  captain_id TEXT NOT NULL,
+  captain_psn TEXT NOT NULL,
+  copilot_id TEXT NOT NULL,
+  copilot_psn TEXT NOT NULL,
+  flight_time TEXT NOT NULL,
+  boarding_time TEXT NOT NULL,
+  takeoff_time TEXT NOT NULL,
+  seats INTEGER NOT NULL DEFAULT 99,
   closed INTEGER DEFAULT 0,
   created_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE TABLE IF NOT EXISTS passengers (
-  flight_id TEXT NOT NULL, user_id TEXT NOT NULL,
+  flight_id TEXT NOT NULL,
+  user_id TEXT NOT NULL,
   PRIMARY KEY (flight_id, user_id)
 );
 
 CREATE TABLE IF NOT EXISTS points (
-  user_id TEXT PRIMARY KEY, points INTEGER NOT NULL DEFAULT 0
+  user_id TEXT PRIMARY KEY,
+  points INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS police_duty (
@@ -73,4 +80,3 @@ ON fines (guild_id, user_id);
 `);
 
 module.exports = db;
-
