@@ -1079,8 +1079,16 @@ client.on(Events.MessageCreate, async message => {
   if (!config) return;
 
   if (config.active.has(message.author.id)) {
-    return message.reply('❌ لديك تقديم قيد التنفيذ بالفعل.');
-  }
+  return message.reply({
+    embeds: [
+      new EmbedBuilder()
+        .setColor('#D6AD55')
+        .setTitle('LAND KING | نظام التقديمات')
+        .setDescription('❌ لديك تقديم قيد التنفيذ بالفعل.')
+        .setTimestamp()
+    ]
+  });
+}
 
   config.active.add(message.author.id);
 
@@ -1136,14 +1144,28 @@ client.on(Events.MessageCreate, async message => {
       embeds: [applicationEmbed]
     });
 
-    await dm.send('✅ تم إرسال تقديمك بنجاح. بالتوفيق!');
+    await dm.send({
+  embeds: [
+    new EmbedBuilder()
+      .setColor('#D6AD55')
+      .setTitle('LAND KING | تم استلام التقديم')
+      .setDescription('✅ تم إرسال تقديمك بنجاح. بالتوفيق!')
+      .setTimestamp()
+  ]
+});
 
   } catch (error) {
     console.error('Application Error:', error);
 
-    await message.author.send(
-      '❌ تعذر إكمال التقديم. تأكد من أن الرسائل الخاصة مفتوحة.'
-    ).catch(() => {});
+    await message.author.send({
+  embeds: [
+    new EmbedBuilder()
+      .setColor('#D6AD55')
+      .setTitle('LAND KING | تعذر إكمال التقديم')
+      .setDescription('❌ تعذر إكمال التقديم. تأكد من أن الرسائل الخاصة مفتوحة.')
+      .setTimestamp()
+  ]
+}).catch(() => {});
 
   } finally {
     config.active.delete(message.author.id);
@@ -1251,12 +1273,28 @@ client.on(Events.MessageCreate, async message => {
     const seats = Number(seatsText);
 
     if (!captainId || !copilotId) {
-      return message.channel.send('❌ منشن الهوست والمساعد غير صحيح.');
-    }
+  return message.channel.send({
+    embeds: [
+      new EmbedBuilder()
+        .setColor('#D6AD55')
+        .setTitle('LAND KING | خطأ في الرحلة')
+        .setDescription('❌ منشن الهوست والمساعد غير صحيح.')
+        .setTimestamp()
+    ]
+  });
+}
 
-    if (!Number.isInteger(seats) || seats < 1 || seats > 99) {
-      return message.channel.send('❌ عدد المقاعد يجب أن يكون من 1 إلى 99.');
-    }
+if (!Number.isInteger(seats) || seats < 1 || seats > 99) {
+  return message.channel.send({
+    embeds: [
+      new EmbedBuilder()
+        .setColor('#D6AD55')
+        .setTitle('LAND KING | خطأ في الرحلة')
+        .setDescription('❌ عدد المقاعد يجب أن يكون من 1 إلى 99.')
+        .setTimestamp()
+    ]
+  });
+}
 
     const flightId = crypto.randomBytes(3)
       .toString('hex')
@@ -1317,19 +1355,41 @@ client.on(Events.MessageCreate, async message => {
   seats
 );
 
-    await message.channel.send(
-      `✅ تم إنشاء الرحلة بنجاح. رقم الرحلة: \`${flightId}\``
-    );
+    await message.channel.send({
+  embeds: [
+    new EmbedBuilder()
+      .setColor('#D6AD55')
+      .setTitle('LAND KING | إنشاء الرحلات')
+      .setDescription(
+        `✅ تم إنشاء الرحلة بنجاح!\n✈️ رقم الرحلة: \`${flightId}\``
+      )
+      .setTimestamp()
+  ]
+});
 
   } catch (error) {
     console.error('Flight Creation Error:', error);
 
     if (error?.message?.includes('time')) {
-      return message.channel.send('⌛ انتهى الوقت المحدد للإجابة، أعد أمر `-رحله`.');
-    }
+  return message.channel.send({
+    embeds: [
+      new EmbedBuilder()
+        .setColor('#D6AD55')
+        .setTitle('LAND KING | انتهاء الوقت')
+        .setDescription('⌛ انتهى الوقت المحدد للإجابة، أعد أمر `-رحله`.')
+        .setTimestamp()
+    ]
+  });
+}
 
-    return message.channel.send('❌ حدث خطأ أثناء إنشاء الرحلة.');
-  }
+return message.channel.send({
+  embeds: [
+    new EmbedBuilder()
+      .setColor('#D6AD55')
+      .setTitle('LAND KING | خطأ')
+      .setDescription('❌ حدث خطأ أثناء إنشاء الرحلة.')
+      .setTimestamp()
+  ]
 });
 
 // ================================
