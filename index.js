@@ -41,11 +41,26 @@ INSERT INTO flights
 VALUES (@id,@channel_id,@captain_id,@captain_psn,@copilot_id,@copilot_psn,@flight_time,@boarding_time,@takeoff_time,@seats)
 `);
 
+const getFlight = db.prepare(`
+  SELECT * FROM flights WHERE id = ?
+`);
+
+const passengers = db.prepare(`
+  SELECT user_id FROM passengers WHERE flight_id = ?
+`);
+
+const addPassenger = db.prepare(`
+  INSERT OR IGNORE INTO passengers (flight_id, user_id)
+  VALUES (?, ?)
+`);
+
+const removePassenger = db.prepare(`
+  DELETE FROM passengers
+  WHERE flight_id = ? AND user_id = ?
+`);
+
+
 const activeMilitaryApplications = new Set();
-const activeCrimeApplications = new Set();
-const activeJusticeApplications = new Set();
-const activeMediaApplications = new Set();
-const activeTakeoffSessions = new Set();
 
 // =================================
 // LAND KING | APPLICATION QUESTIONS
@@ -297,9 +312,10 @@ client.on(Events.InteractionCreate, async interaction => {
   }
 });
 
-// ================================
-// LAND KING | تسجيل الدخول والخروج
-// ================================
+
+ // ================================
+ // LAND KING | تسجيل الدخول والخروج
+ // ================================
 
 client.on(Events.MessageCreate, async message => {
   if (message.author.bot || !message.guild) return;
@@ -313,7 +329,15 @@ client.on(Events.MessageCreate, async message => {
     `).get(userId);
 
     if (duty?.logged_in === 1) {
-      return message.reply('❌ أنت مسجل دخول بالفعل.');
+      return message.reply({
+        embeds: [
+          new EmbedBuilder()
+            .setColor('#D6AD55')
+            .setTitle('LAND KING | تسجيل الدخول')
+            .setDescription('❌ أنت مسجل دخول بالفعل.')
+            .setTimestamp()
+        ]
+      });
     }
 
     db.prepare(`
@@ -349,7 +373,15 @@ client.on(Events.MessageCreate, async message => {
     `).get(userId);
 
     if (!duty || duty.logged_in !== 1) {
-      return message.reply('❌ أنت غير مسجل دخول حالياً.');
+      return message.reply({
+        embeds: [
+          new EmbedBuilder()
+            .setColor('#D6AD55')
+            .setTitle('LAND KING | تسجيل الخروج')
+            .setDescription('❌ أنت غير مسجل دخول حالياً.')
+            .setTimestamp()
+        ]
+      });
     }
 
     db.prepare(`
@@ -369,6 +401,7 @@ client.on(Events.MessageCreate, async message => {
     });
   }
 });
+
 
 
 // ================================
@@ -509,9 +542,10 @@ client.on(Events.MessageCreate, async message => {
     });
   }
 });
-// ================================
-// LAND KING | إغلاق الرحلة
-// ================================
+
+ // ================================
+ // LAND KING | إغلاق الرحلة
+ // ================================
 
 client.on(Events.MessageCreate, async message => {
   if (message.author.bot || !message.guild) return;
@@ -525,7 +559,15 @@ client.on(Events.MessageCreate, async message => {
   `).get();
 
   if (!flight) {
-    return message.reply('❌ لا توجد رحلة مفتوحة حالياً.');
+    return message.reply({
+      embeds: [
+        new EmbedBuilder()
+          .setColor('#D6AD55')
+          .setTitle('LAND KING | إغلاق الرحلة')
+          .setDescription('❌ لا توجد رحلة مفتوحة حالياً.')
+          .setTimestamp()
+      ]
+    });
   }
 
   db.prepare(`
@@ -544,86 +586,6 @@ client.on(Events.MessageCreate, async message => {
 });
 
 
-// ================================
-// LAND KING | النقاط العسكرية
-// ================================
-
-client.on(Events.MessageCreate, async message => {
-  if (message.author.bot || !message.guild) return;
-
-  const args = message.content.trim().split(/\s+/);
-  const command = args[0];
-  const target = message.mentions.users.first();
-
-  if (command === '-كشف-نقاط') {
-    if (!target) return;
-
-    const result = db.prepare(`
-      SELECT points FROM points
-      WHERE guild_id = ? AND user_id = ?
-    `).get(message.guild.id, target.id);
-
-    return message.reply({
-      embeds: [
-        new EmbedBuilder()
-          .setColor('#D6AD55')
-          .setTitle('LAND KING | كشف النقاط العسكرية')
-          .addFields(
-            { name: 'العضو', value: `${target}`, inline: true },
-            { name: 'النقاط العسكرية', value: `${result?.points ?? 0}`, inline: true }
-          )
-          .setTimestamp()
-      ]
-    });
-  }
-
-  if (command === '-اضافة-نقاط') {
-    const amount = Number(args[1]);
-
-    if (!target || !Number.isInteger(amount) || amount <= 0) return;
-
-    db.prepare(`
-      INSERT INTO points (guild_id, user_id, points)
-      VALUES (?, ?, ?)
-      ON CONFLICT(guild_id, user_id)
-      DO UPDATE SET points = points + excluded.points
-    `).run(message.guild.id, target.id, amount);
-
-    return message.reply({
-      embeds: [
-        new EmbedBuilder()
-          .setColor('#D6AD55')
-          .setTitle('LAND KING | إضافة نقاط عسكرية')
-          .setDescription(`✅ تمت إضافة **${amount}** نقطة عسكرية إلى ${target}.`)
-          .setTimestamp()
-      ]
-    });
-  }
-
-  if (command === '-ازالة-نقاط') {
-    const amount = Number(args[1]);
-
-    if (!target || !Number.isInteger(amount) || amount <= 0) {
-      return message.reply('❌ الاستخدام الصحيح:\n`-ازالة-نقاط @العضو العدد`');
-    }
-
-    db.prepare(`
-      UPDATE points
-      SET points = MAX(0, points - ?)
-      WHERE guild_id = ? AND user_id = ?
-    `).run(amount, message.guild.id, target.id);
-
-    return message.reply({
-      embeds: [
-        new EmbedBuilder()
-          .setColor('#D6AD55')
-          .setTitle('LAND KING | إزالة نقاط عسكرية')
-          .setDescription(`✅ تمت إزالة **${amount}** نقطة عسكرية من ${target}.`)
-          .setTimestamp()
-      ]
-    });
-  }
-});
 
 // ================================
 // LAND KING | عرض النقاط
@@ -714,9 +676,10 @@ client.on(Events.MessageCreate, async message => {
 });
 
 
-// ================================
-// LAND KING | تفعيل العضو
-// ================================
+
+ // ================================
+ // LAND KING | تفعيل العضو
+ // ================================
 
 client.on(Events.MessageCreate, async message => {
   if (message.author.bot || !message.guild) return;
@@ -729,11 +692,27 @@ client.on(Events.MessageCreate, async message => {
   const newName = args.slice(2).join(' ');
 
   if (!target || !newName) {
-    return message.reply(
-      '❌ الاستخدام الصحيح:\n`-تفعيل @العضو الاسم الجديد`'
-    );
+    return message.reply({
+      embeds: [
+        new EmbedBuilder()
+          .setColor('#D6AD55')
+          .setTitle('LAND KING | تفعيل عضو')
+          .setDescription('❌ الاستخدام الصحيح:\n`-تفعيل @العضو الاسم الجديد`')
+          .setTimestamp()
+      ]
+    });
   }
-
+if (!message.guild.members.me.permissions.has('ManageNicknames')) {
+  return message.reply({
+    embeds: [
+      new EmbedBuilder()
+        .setTitle('LAND KING | نقص الصلاحيات')
+        .setDescription('❌ البوت لا يملك صلاحية إدارة الأسماء.')
+        .setTimestamp()
+    ]
+  });
+}
+  
   try {
     await target.setNickname(newName);
 
@@ -750,9 +729,19 @@ client.on(Events.MessageCreate, async message => {
     });
   } catch (error) {
     console.error(error);
-    return message.reply('❌ لم أستطع تغيير اسم العضو. تأكد من صلاحيات البوت.');
+
+    return message.reply({
+      embeds: [
+        new EmbedBuilder()
+          .setColor('#D6AD55')
+          .setTitle('LAND KING | تعذر التفعيل')
+          .setDescription('❌ لم أستطع تغيير اسم العضو. تأكد من صلاحيات البوت وترتيب الرتب.')
+          .setTimestamp()
+      ]
+    });
   }
 });
+
 
 
 // ================================
