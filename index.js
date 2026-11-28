@@ -304,81 +304,74 @@ client.on(Events.MessageCreate, async message => {
   if (message.author.bot || !message.guild) return;
 
   const userId = message.author.id;
+  const command = message.content.trim();
 
-  if (message.content.trim() === '-تسجيل-دخول') {
-    try {
-      const existing = db.prepare(`
-        SELECT * FROM police_duty
-        WHERE guild_id = ? AND user_id = ? AND logout_time IS NULL
-      `).get(message.guild.id, userId);
+  if (command === '-تسجيل-دخول') {
+    const duty = db.prepare(`
+      SELECT * FROM police_duty WHERE user_id = ?
+    `).get(userId);
 
-      if (existing) {
-        return message.reply('❌ أنت مسجل دخول بالفعل.');
-      }
-
-      db.prepare(`
-        INSERT INTO police_duty (guild_id, user_id, login_time)
-        VALUES (?, ?, CURRENT_TIMESTAMP)
-      `).run(message.guild.id, userId);
-
-      db.prepare(`
-        INSERT INTO points (guild_id, user_id, points)
-        VALUES (?, ?, 3)
-        ON CONFLICT(guild_id, user_id)
-        DO UPDATE SET points = points + 3
-      `).run(message.guild.id, userId);
-
-      return message.reply({
-        embeds: [
-          new EmbedBuilder()
-            .setColor('#D6AD55')
-            .setTitle('LAND KING | تسجيل الدخول')
-            .setDescription(`✅ تم تسجيل دخولك بنجاح.\n\n👤 العضو: ${message.author}\n⭐ النقاط المضافة: 3`)
-            .setTimestamp()
-        ]
-      });
-    } catch (error) {
-      console.error(error);
-      return message.reply('❌ حدث خطأ أثناء تسجيل الدخول.');
+    if (duty?.logged_in === 1) {
+      return message.reply('❌ أنت مسجل دخول بالفعل.');
     }
+
+    db.prepare(`
+      INSERT INTO police_duty (user_id, logged_in, login_at, logout_at)
+      VALUES (?, 1, CURRENT_TIMESTAMP, NULL)
+      ON CONFLICT(user_id) DO UPDATE SET
+      logged_in = 1,
+      login_at = CURRENT_TIMESTAMP,
+      logout_at = NULL
+    `).run(userId);
+
+    db.prepare(`
+      INSERT INTO points (user_id, points)
+      VALUES (?, 3)
+      ON CONFLICT(user_id)
+      DO UPDATE SET points = points + 3
+    `).run(userId);
+
+    return message.reply({
+      embeds: [
+        new EmbedBuilder()
+          .setColor('#D6AD55')
+          .setTitle('LAND KING | تسجيل الدخول')
+          .setDescription(`✅ تم تسجيل دخولك بنجاح.\n👤 العضو: ${message.author}\n⭐ النقاط المضافة: 3`)
+          .setTimestamp()
+      ]
+    });
   }
 
-  if (message.content.trim() === '-تسجيل-خروج') {
-    try {
-      const existing = db.prepare(`
-        SELECT * FROM police_duty
-        WHERE guild_id = ? AND user_id = ? AND logout_time IS NULL
-      `).get(message.guild.id, userId);
+  if (command === '-تسجيل-خروج') {
+    const duty = db.prepare(`
+      SELECT * FROM police_duty WHERE user_id = ?
+    `).get(userId);
 
-      if (!existing) {
-        return message.reply('❌ أنت غير مسجل دخول حالياً.');
-      }
-
-      db.prepare(`
-        UPDATE police_duty
-        SET logout_time = CURRENT_TIMESTAMP
-        WHERE id = ?
-      `).run(existing.id);
-
-      return message.reply({
-        embeds: [
-          new EmbedBuilder()
-            .setColor('#D6AD55')
-            .setTitle('LAND KING | تسجيل الخروج')
-            .setDescription(`✅ تم تسجيل خروجك بنجاح.\n\n👤 العضو: ${message.author}`)
-            .setTimestamp()
-        ]
-      });
-    } catch (error) {
-      console.error(error);
-      return message.reply('❌ حدث خطأ أثناء تسجيل الخروج.');
+    if (!duty || duty.logged_in !== 1) {
+      return message.reply('❌ أنت غير مسجل دخول حالياً.');
     }
+
+    db.prepare(`
+      UPDATE police_duty
+      SET logged_in = 0, logout_at = CURRENT_TIMESTAMP
+      WHERE user_id = ?
+    `).run(userId);
+
+    return message.reply({
+      embeds: [
+        new EmbedBuilder()
+          .setColor('#D6AD55')
+          .setTitle('LAND KING | تسجيل الخروج')
+          .setDescription(`✅ تم تسجيل خروجك بنجاح.\n👤 العضو: ${message.author}`)
+          .setTimestamp()
+      ]
+    });
   }
 });
 
 
 // ================================
-// LAND KING | النقاط الإدارية
+// LAND KING | النقاط الإدارية والعسكرية
 // ================================
 
 client.on(Events.MessageCreate, async message => {
@@ -393,19 +386,23 @@ client.on(Events.MessageCreate, async message => {
       return message.reply('❌ منشن العضو الذي تريد كشف نقاطه.');
     }
 
-    const result = db.prepare(`
-      SELECT points FROM admin_points
-      WHERE guild_id = ? AND user_id = ?
-    `).get(message.guild.id, target.id);
+    const military = db.prepare(`
+      SELECT points FROM points WHERE user_id = ?
+    `).get(target.id);
+
+    const admin = db.prepare(`
+      SELECT points FROM admin_points WHERE user_id = ?
+    `).get(target.id);
 
     return message.reply({
       embeds: [
         new EmbedBuilder()
           .setColor('#D6AD55')
-          .setTitle('LAND KING | كشف النقاط الإدارية')
+          .setTitle('LAND KING | كشف النقاط')
           .addFields(
-            { name: 'العضو', value: `${target}`, inline: true },
-            { name: 'النقاط الإدارية', value: `${result?.points ?? 0}`, inline: true }
+            { name: 'العضو', value: `${target}` },
+            { name: 'النقاط العسكرية', value: `${military?.points ?? 0}`, inline: true },
+            { name: 'النقاط الإدارية', value: `${admin?.points ?? 0}`, inline: true }
           )
           .setTimestamp()
       ]
@@ -420,21 +417,36 @@ client.on(Events.MessageCreate, async message => {
     }
 
     db.prepare(`
-      INSERT INTO admin_points (guild_id, user_id, points)
-      VALUES (?, ?, ?)
-      ON CONFLICT(guild_id, user_id)
+      INSERT INTO points (user_id, points)
+      VALUES (?, ?)
+      ON CONFLICT(user_id)
       DO UPDATE SET points = points + excluded.points
-    `).run(message.guild.id, target.id, amount);
+    `).run(target.id, amount);
 
-    return message.reply({
-      embeds: [
-        new EmbedBuilder()
-          .setColor('#D6AD55')
-          .setTitle('LAND KING | إضافة نقاط إدارية')
-          .setDescription(`✅ تمت إضافة **${amount}** نقطة إدارية إلى ${target}.`)
-          .setTimestamp()
-      ]
-    });
+    db.prepare(`
+      INSERT INTO admin_points (user_id, points)
+      VALUES (?, ?)
+      ON CONFLICT(user_id)
+      DO UPDATE SET points = points + excluded.points
+    `).run(target.id, amount);
+
+    return message.reply(`✅ تمت إضافة ${amount} نقطة عسكرية وإدارية إلى ${target}.`);
+  }
+
+  if (command === '-ازالة-نقاط') {
+    const amount = Number(args[1]);
+
+    if (!target || !Number.isInteger(amount) || amount <= 0) {
+      return message.reply('❌ الاستخدام الصحيح:\n`-ازالة-نقاط @العضو العدد`');
+    }
+
+    db.prepare(`
+      UPDATE points
+      SET points = MAX(0, points - ?)
+      WHERE user_id = ?
+    `).run(amount, target.id);
+
+    return message.reply(`✅ تمت إزالة ${amount} نقطة عسكرية من ${target}.`);
   }
 });
 
@@ -447,36 +459,30 @@ client.on(Events.MessageCreate, async message => {
   if (message.author.bot || !message.guild) return;
   if (message.content.trim() !== '-اغلاق-رحله') return;
 
-  try {
-    const flight = db.prepare(`
-      SELECT * FROM flights
-      WHERE guild_id = ? AND status = 'open'
-      ORDER BY id DESC LIMIT 1
-    `).get(message.guild.id);
+  const flight = db.prepare(`
+    SELECT * FROM flights
+    WHERE closed = 0
+    ORDER BY created_at DESC
+    LIMIT 1
+  `).get();
 
-    if (!flight) {
-      return message.reply('❌ لا توجد رحلة مفتوحة حالياً.');
-    }
-
-    db.prepare(`
-      UPDATE flights
-      SET status = 'closed'
-      WHERE id = ?
-    `).run(flight.id);
-
-    return message.reply({
-      embeds: [
-        new EmbedBuilder()
-          .setColor('#D6AD55')
-          .setTitle('LAND KING | إغلاق الرحلة')
-          .setDescription('✅ تم إغلاق الرحلة بنجاح.')
-          .setTimestamp()
-      ]
-    });
-  } catch (error) {
-    console.error(error);
-    return message.reply('❌ حدث خطأ أثناء إغلاق الرحلة.');
+  if (!flight) {
+    return message.reply('❌ لا توجد رحلة مفتوحة حالياً.');
   }
+
+  db.prepare(`
+    UPDATE flights SET closed = 1 WHERE id = ?
+  `).run(flight.id);
+
+  return message.reply({
+    embeds: [
+      new EmbedBuilder()
+        .setColor('#D6AD55')
+        .setTitle('LAND KING | إغلاق الرحلة')
+        .setDescription('✅ تم إغلاق الرحلة بنجاح.')
+        .setTimestamp()
+    ]
+  });
 });
 
 
