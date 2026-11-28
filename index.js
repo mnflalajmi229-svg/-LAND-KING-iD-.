@@ -41,10 +41,11 @@ INSERT INTO flights
 VALUES (@id,@channel_id,@captain_id,@captain_psn,@copilot_id,@copilot_psn,@flight_time,@boarding_time,@takeoff_time,@seats)
 `);
 
-const getFlight = db.prepare('SELECT * FROM flights WHERE id=?');
-const passengers = db.prepare('SELECT user_id FROM passengers WHERE flight_id=?');
-const addPassenger = db.prepare('INSERT OR IGNORE INTO passengers(flight_id,user_id) VALUES (?,?)');
-const removePassenger = db.prepare('DELETE FROM passengers WHERE flight_id=? AND user_id=?');
+const activeMilitaryApplications = new Set();
+const activeCrimeApplications = new Set();
+const activeJusticeApplications = new Set();
+const activeMediaApplications = new Set();
+const activeTakeoffSessions = new Set();
 
 // =================================
 // LAND KING | APPLICATION QUESTIONS
