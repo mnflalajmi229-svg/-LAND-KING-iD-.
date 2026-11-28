@@ -371,8 +371,16 @@ client.on(Events.MessageCreate, async message => {
 
 
 // ================================
-// LAND KING | النقاط الإدارية والعسكرية
+// LAND KING | نظام النقاط المنفصل
 // ================================
+
+function pointsPanel(title, description) {
+  return new EmbedBuilder()
+    .setColor('#D6AD55')
+    .setTitle(`LAND KING | ${title}`)
+    .setDescription(description)
+    .setTimestamp();
+}
 
 client.on(Events.MessageCreate, async message => {
   if (message.author.bot || !message.guild) return;
@@ -380,40 +388,36 @@ client.on(Events.MessageCreate, async message => {
   const args = message.content.trim().split(/\s+/);
   const command = args[0];
   const target = message.mentions.users.first();
+  const amount = Number(args[1]);
 
+  // كشف النقاط العسكرية
   if (command === '-كشف-نقاط') {
     if (!target) {
-      return message.reply('❌ منشن العضو الذي تريد كشف نقاطه.');
+      return message.reply({
+        embeds: [pointsPanel('كشف النقاط العسكرية', '❌ منشن العضو المطلوب.')]
+      });
     }
 
-    const military = db.prepare(`
+    const result = db.prepare(`
       SELECT points FROM points WHERE user_id = ?
-    `).get(target.id);
-
-    const admin = db.prepare(`
-      SELECT points FROM admin_points WHERE user_id = ?
     `).get(target.id);
 
     return message.reply({
       embeds: [
-        new EmbedBuilder()
-          .setColor('#D6AD55')
-          .setTitle('LAND KING | كشف النقاط')
-          .addFields(
-            { name: 'العضو', value: `${target}` },
-            { name: 'النقاط العسكرية', value: `${military?.points ?? 0}`, inline: true },
-            { name: 'النقاط الإدارية', value: `${admin?.points ?? 0}`, inline: true }
-          )
-          .setTimestamp()
+        pointsPanel(
+          'كشف النقاط العسكرية',
+          `👤 العضو: ${target}\n⭐ النقاط العسكرية: **${result?.points ?? 0}**`
+        )
       ]
     });
   }
 
+  // إضافة نقاط عسكرية
   if (command === '-اضافة-نقاط') {
-    const amount = Number(args[1]);
-
     if (!target || !Number.isInteger(amount) || amount <= 0) {
-      return message.reply('❌ الاستخدام الصحيح:\n`-اضافة-نقاط @العضو العدد`');
+      return message.reply({
+        embeds: [pointsPanel('إضافة نقاط عسكرية', '❌ الاستخدام الصحيح:\n`-اضافة-نقاط @العضو العدد`')]
+      });
     }
 
     db.prepare(`
@@ -423,21 +427,22 @@ client.on(Events.MessageCreate, async message => {
       DO UPDATE SET points = points + excluded.points
     `).run(target.id, amount);
 
-    db.prepare(`
-      INSERT INTO admin_points (user_id, points)
-      VALUES (?, ?)
-      ON CONFLICT(user_id)
-      DO UPDATE SET points = points + excluded.points
-    `).run(target.id, amount);
-
-    return message.reply(`✅ تمت إضافة ${amount} نقطة عسكرية وإدارية إلى ${target}.`);
+    return message.reply({
+      embeds: [
+        pointsPanel(
+          'إضافة نقاط عسكرية',
+          `✅ تمت إضافة **${amount}** نقطة عسكرية إلى ${target}.`
+        )
+      ]
+    });
   }
 
+  // إزالة نقاط عسكرية
   if (command === '-ازالة-نقاط') {
-    const amount = Number(args[1]);
-
     if (!target || !Number.isInteger(amount) || amount <= 0) {
-      return message.reply('❌ الاستخدام الصحيح:\n`-ازالة-نقاط @العضو العدد`');
+      return message.reply({
+        embeds: [pointsPanel('إزالة نقاط عسكرية', '❌ الاستخدام الصحيح:\n`-ازالة-نقاط @العضو العدد`')]
+      });
     }
 
     db.prepare(`
@@ -446,11 +451,63 @@ client.on(Events.MessageCreate, async message => {
       WHERE user_id = ?
     `).run(amount, target.id);
 
-    return message.reply(`✅ تمت إزالة ${amount} نقطة عسكرية من ${target}.`);
+    return message.reply({
+      embeds: [
+        pointsPanel(
+          'إزالة نقاط عسكرية',
+          `✅ تمت إزالة **${amount}** نقطة عسكرية من ${target}.`
+        )
+      ]
+    });
+  }
+
+  // كشف النقاط الإدارية
+  if (command === '-كشف-نقاط-اداري') {
+    if (!target) {
+      return message.reply({
+        embeds: [pointsPanel('كشف النقاط الإدارية', '❌ منشن العضو المطلوب.')]
+      });
+    }
+
+    const result = db.prepare(`
+      SELECT points FROM admin_points WHERE user_id = ?
+    `).get(target.id);
+
+    return message.reply({
+      embeds: [
+        pointsPanel(
+          'كشف النقاط الإدارية',
+          `👤 العضو: ${target}\n⭐ النقاط الإدارية: **${result?.points ?? 0}**`
+        )
+      ]
+    });
+  }
+
+  // إضافة نقاط إدارية
+  if (command === '-اضافة-نقاط-اداري') {
+    if (!target || !Number.isInteger(amount) || amount <= 0) {
+      return message.reply({
+        embeds: [pointsPanel('إضافة نقاط إدارية', '❌ الاستخدام الصحيح:\n`-اضافة-نقاط-اداري @العضو العدد`')]
+      });
+    }
+
+    db.prepare(`
+      INSERT INTO admin_points (user_id, points)
+      VALUES (?, ?)
+      ON CONFLICT(user_id)
+      DO UPDATE SET points = points + excluded.points
+    `).run(target.id, amount);
+
+    return message.reply({
+      embeds: [
+        pointsPanel(
+          'إضافة نقاط إدارية',
+          `✅ تمت إضافة **${amount}** نقطة إدارية إلى ${target}.`
+        )
+      ]
+    });
   }
 });
-
-
 // ================================
 // LAND KING | إغلاق الرحلة
 // ================================
@@ -578,18 +635,31 @@ client.on(Events.MessageCreate, async message => {
   const command = args[0];
 
   if (command === '-نقاطي') {
-    const result = db.prepare(`
-      SELECT points FROM points
-      WHERE guild_id = ? AND user_id = ?
-    `).get(message.guild.id, message.author.id);
+    const military = db.prepare(`
+      SELECT points FROM points WHERE user_id = ?
+    `).get(message.author.id);
+
+    const admin = db.prepare(`
+      SELECT points FROM admin_points WHERE user_id = ?
+    `).get(message.author.id);
 
     return message.reply({
       embeds: [
         new EmbedBuilder()
           .setColor('#D6AD55')
           .setTitle('LAND KING | نقاطي')
-          .setDescription(
-            `👤 العضو: ${message.author}\n⭐ نقاطك العسكرية: **${result?.points ?? 0}**`
+          .setDescription(`👤 العضو: ${message.author}`)
+          .addFields(
+            {
+              name: '⭐ النقاط العسكرية',
+              value: `${military?.points ?? 0}`,
+              inline: true
+            },
+            {
+              name: '🏅 النقاط الإدارية',
+              value: `${admin?.points ?? 0}`,
+              inline: true
+            }
           )
           .setTimestamp()
       ]
@@ -600,22 +670,41 @@ client.on(Events.MessageCreate, async message => {
     const target = message.mentions.users.first();
 
     if (!target) {
-      return message.reply('❌ منشن العضو الذي تريد عرض نقاطه.');
+      return message.reply({
+        embeds: [
+          new EmbedBuilder()
+            .setColor('#D6AD55')
+            .setTitle('LAND KING | نقاط العضو')
+            .setDescription('❌ منشن العضو الذي تريد عرض نقاطه.')
+        ]
+      });
     }
 
-    const result = db.prepare(`
-      SELECT points FROM points
-      WHERE guild_id = ? AND user_id = ?
-    `).get(message.guild.id, target.id);
+    const military = db.prepare(`
+      SELECT points FROM points WHERE user_id = ?
+    `).get(target.id);
+
+    const admin = db.prepare(`
+      SELECT points FROM admin_points WHERE user_id = ?
+    `).get(target.id);
 
     return message.reply({
       embeds: [
         new EmbedBuilder()
           .setColor('#D6AD55')
           .setTitle('LAND KING | نقاط العضو')
+          .setDescription(`👤 العضو: ${target}`)
           .addFields(
-            { name: 'العضو', value: `${target}`, inline: true },
-            { name: 'النقاط العسكرية', value: `${result?.points ?? 0}`, inline: true }
+            {
+              name: '⭐ النقاط العسكرية',
+              value: `${military?.points ?? 0}`,
+              inline: true
+            },
+            {
+              name: '🏅 النقاط الإدارية',
+              value: `${admin?.points ?? 0}`,
+              inline: true
+            }
           )
           .setTimestamp()
       ]
@@ -888,10 +977,16 @@ client.on(Events.InteractionCreate, async interaction => {
 
     if (!channel || !channel.topic?.startsWith('LAND_KING_TICKET|')) {
       return interaction.reply({
-        content: '❌ هذه القناة ليست تكت تابعاً للبوت.',
-        ephemeral: true
-      });
-    }
+        await interaction.reply({
+  embeds: [
+    new EmbedBuilder()
+      .setColor('#D6AD55')
+      .setTitle('LAND KING | نظام التكتات')
+      .setDescription('❌ هذه القناة ليست تكت تابعاً للبوت.')
+      .setTimestamp()
+  ],
+  ephemeral: true
+});
 
     const ownerId = getTicketOwner(channel);
 
@@ -1001,7 +1096,7 @@ const applicationTypes = {
   '-امن': {
     title: 'التقديم على الأمن',
     questions: militaryQuestions,
-    active: activeMediaApplications,
+    active: activeMilitaryApplications,
     type: 'الأمن'
   },
   '-اجرام': {
@@ -1224,34 +1319,34 @@ client.on(Events.MessageCreate, async message => {
     await sent.react('<:BlackCity1:1570982514460205229>');
 
     db.prepare(`
-      INSERT INTO flights (
-        id,
-        channel_id,
-        captain_id,
-        captain_psn,
-        copilot_id,
-        copilot_psn,
-        flight_time,
-        boarding_time,
-        takeoff_time,
-        seats,
-        message_id,
-        closed
-      )
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
-    `).run(
-      flightId,
-      sent.channel.id,
-      captainId,
-      captainPsn,
-      copilotId,
-      copilotPsn,
-      flightTime,
-      boardingTime,
-      takeoffTime,
-      seats,
-      sent.id
-    );
+  INSERT INTO flights (
+    id,
+    channel_id,
+    message_id,
+    captain_id,
+    captain_psn,
+    copilot_id,
+    copilot_psn,
+    flight_time,
+    boarding_time,
+    takeoff_time,
+    seats,
+    closed
+  )
+  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
+`).run(
+  flightId,
+  sent.channel.id,
+  sent.id,
+  captainId,
+  captainPsn,
+  copilotId,
+  copilotPsn,
+  flightTime,
+  boardingTime,
+  takeoffTime,
+  seats
+);
 
     await message.channel.send(
       `✅ تم إنشاء الرحلة بنجاح. رقم الرحلة: \`${flightId}\``
