@@ -16,20 +16,23 @@ const db = require('./db');
 
 const { setMaxListeners } = require('node:events');
 
+
 const client = new Client({
   intents: [
     GatewayIntentBits.Guilds,
     GatewayIntentBits.GuildMembers,
     GatewayIntentBits.GuildMessages,
     GatewayIntentBits.MessageContent,
-    GatewayIntentBits.DirectMessages
+    GatewayIntentBits.DirectMessages,
     GatewayIntentBits.GuildMessageReactions
   ],
   partials: [
-  Partials.Channel,
-  Partials.Message,
-  Partials.Reaction
-]
+    Partials.Channel,
+    Partials.Message,
+    Partials.Reaction
+  ]
+});
+
 
 setMaxListeners(20, client);
 
