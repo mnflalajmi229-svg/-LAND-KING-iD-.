@@ -23,6 +23,7 @@ const client = new Client({
     GatewayIntentBits.GuildMessages,
     GatewayIntentBits.MessageContent,
     GatewayIntentBits.DirectMessages
+    GatewayIntentBits.GuildMessageReactions
   ],
   partials: [
     Partials.Channel
