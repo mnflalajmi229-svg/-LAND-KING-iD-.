@@ -26,9 +26,10 @@ const client = new Client({
     GatewayIntentBits.GuildMessageReactions
   ],
   partials: [
-    Partials.Channel
-  ]
-});
+  Partials.Channel,
+  Partials.Message,
+  Partials.Reaction
+]
 
 setMaxListeners(20, client);
 
