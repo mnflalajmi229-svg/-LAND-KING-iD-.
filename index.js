@@ -1215,7 +1215,15 @@ client.on(Events.MessageCreate, async message => {
 });
 
     for (const question of questions) {
-      await message.channel.send(question);
+      await message.channel.send({
+  embeds: [
+    new EmbedBuilder()
+      .setColor('#D6AD55')
+      .setTitle('LAND KING | بيانات الرحلة')
+      .setDescription(question)
+      .setTimestamp()
+  ]
+});
 
       const collected = await message.channel.awaitMessages({
         filter: msg => msg.author.id === message.author.id,
