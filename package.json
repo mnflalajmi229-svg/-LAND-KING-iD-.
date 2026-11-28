@@ -1,0 +1,14 @@
+{
+  "name": "land-king",
+  "version": "1.0.0",
+  "description": "LAND KING Discord Bot",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "better-sqlite3": "^11.0.0",
+    "discord.js": "^14.0.0",
+    "dotenv": "^16.4.5"
+  }
+}
