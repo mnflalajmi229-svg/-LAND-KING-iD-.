@@ -1204,7 +1204,15 @@ client.on(Events.MessageCreate, async message => {
   const answers = [];
 
   try {
-    await message.reply('✈️ **بدأ إنشاء الرحلة!** أجب عن الأسئلة التالية بالترتيب.');
+ await message.reply({
+  embeds: [
+    new EmbedBuilder()
+      .setColor('#D6AD55')
+      .setTitle('LAND KING | إنشاء رحلة')
+      .setDescription('✈️ بدأ إنشاء الرحلة!\nأجب عن الأسئلة التالية بالترتيب.')
+      .setTimestamp()
+  ]
+});
 
     for (const question of questions) {
       await message.channel.send(question);
