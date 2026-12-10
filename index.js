@@ -13,7 +13,7 @@ const {
   TextInputStyle,
   Events
 } = require('discord.js');
-
+StringSelectMenuBuilder,
 const client = new Client({
   intents: [
     GatewayIntentBits.Guilds,
@@ -122,6 +122,72 @@ await member.roles.add(ADD_ROLE_ID);
       });
     }
   }
+
+if (message.content === '-لوحة-التكتات') {
+  const ticketsEmbed = new EmbedBuilder()
+    .setColor('#D60000')
+    .setTitle("ST's Tickets")
+    .setDescription(
+      '**1 - Support Team**\n' +
+      'طاقم الإدارة والدعم.\n\n' +
+      '**2 - Complaint Team**\n' +
+      'تذكرة مخصصة للشكاوي.\n\n' +
+      '**3 - High Management Team**\n' +
+      'تذكرة الإدارة العليا.\n\n' +
+      '**4 - Add Item Ticket**\n' +
+      'مخصص لأغراض اللاعبين في الرول.\n\n' +
+      '**5 - Store Ticket**\n' +
+      'مخصص لشراء العضويات والدفع.\n\n' +
+      '**❤️ - تسعى إدارة السيرفر لخدمة جميع اللاعبين وتتمنى لنا ولكم التوفيق.**'
+    )
+    .setImage('attachment://B8A84AB1-3F85-4FA5-B4C7-47486F720646.png')
+    .setFooter({ text: '© SOUTH TOWN | 2026' });
+
+  const menu = new StringSelectMenuBuilder()
+    .setCustomId('st_ticket_menu')
+    .setPlaceholder('اختر نوع التذكرة')
+    .addOptions(
+      {
+        label: 'Support Team',
+        description: 'طاقم الإدارة والدعم',
+        value: 'support',
+        emoji: '🎧'
+      },
+      {
+        label: 'Complaint Team',
+        description: 'تذكرة مخصصة للشكاوي',
+        value: 'complaint',
+        emoji: '❗'
+      },
+      {
+        label: 'High Management Team',
+        description: 'تذكرة الإدارة العليا',
+        value: 'management',
+        emoji: '📝'
+      },
+      {
+        label: 'Add Item Ticket',
+        description: 'مخصص لأغراض اللاعبين',
+        value: 'add_item',
+        emoji: '🗃️'
+      },
+      {
+        label: 'Store Ticket',
+        description: 'مخصص للعضويات والدفع',
+        value: 'store',
+        emoji: '📝'
+      }
+    );
+
+  const row = new ActionRowBuilder().addComponents(menu);
+
+  await message.channel.send({
+    embeds: [ticketsEmbed],
+    components: [row],
+    files: ['./B8A84AB1-3F85-4FA5-B4C7-47486F720646.png']
+  });
+}
+
 });
 
 client.login(process.env.TOKEN);
