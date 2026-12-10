@@ -38,9 +38,10 @@ client.on(Events.MessageCreate, async message => {
     const embed = new EmbedBuilder()
       .setColor('#D60000')
       .setDescription(
-        '-مرحبا بك داخل لوحة تَفعيل الأعضاء لدى ساوث.\n' +
-        '- لتفعيل حسابك إضغط على الزر ادناة وأكتب ايديك سوني ، وإنتظر قبول الإدارة.'
-      )
+  '# **تفعيل الأعضاء**\n\n' +
+  '## **مرحبا بك داخل لوحة تفعيل الأعضاء لدى ساوث.**\n\n' +
+  '**لتفعيل حسابك اضغط على الزر أدناه واكتب ايديك سوني.**'
+)
       .setImage('attachment://B8A84AB1-3F85-4FA5-B4C7-47486F720646.png');
 
     const button = new ButtonBuilder()
@@ -96,8 +97,10 @@ client.on(Events.InteractionCreate, async interaction => {
         interaction.user.id
       );
 
-      await member.roles.remove(REMOVE_ROLE_ID);
-      await member.roles.add(ADD_ROLE_ID);
+      await member.setNickname(psnId);
+
+await member.roles.remove(REMOVE_ROLE_ID);
+await member.roles.add(ADD_ROLE_ID);
 
       const successEmbed = new EmbedBuilder()
         .setColor('#00C853')
