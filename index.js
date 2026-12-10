@@ -122,7 +122,7 @@ await member.roles.add(ADD_ROLE_ID);
       });
     }
   }
-
+});
 if (message.content === '-لوحة-التكتات') {
   const ticketsEmbed = new EmbedBuilder()
     .setColor('#D60000')
@@ -138,7 +138,7 @@ if (message.content === '-لوحة-التكتات') {
       'مخصص لأغراض اللاعبين في الرول.\n\n' +
       '**5 - Store Ticket**\n' +
       'مخصص لشراء العضويات والدفع.\n\n' +
-      '**❤️ - تسعى إدارة السيرفر لخدمة جميع اللاعبين وتتمنى لنا ولكم التوفيق.**'
+      '**❤️ - تسعى إدارة السيرفر لخدمة جميع اللاعبين وتتمنى لكم التوفيق.**'
     )
     .setImage('attachment://B8A84AB1-3F85-4FA5-B4C7-47486F720646.png')
     .setFooter({ text: '© SOUTH TOWN | 2026' });
@@ -175,7 +175,7 @@ if (message.content === '-لوحة-التكتات') {
         label: 'Store Ticket',
         description: 'مخصص للعضويات والدفع',
         value: 'store',
-        emoji: '📝'
+        emoji: '🛒'
       }
     );
 
@@ -187,7 +187,5 @@ if (message.content === '-لوحة-التكتات') {
     files: ['./B8A84AB1-3F85-4FA5-B4C7-47486F720646.png']
   });
 }
-
-});
 
 client.login(process.env.TOKEN);
