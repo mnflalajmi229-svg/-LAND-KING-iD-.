@@ -34,12 +34,13 @@ client.on(Events.MessageCreate, async message => {
 
   if (message.content === '-لوحة-التفعيل') {
     const embed = new EmbedBuilder()
+const embed = new EmbedBuilder()
   .setColor('#D60000')
-      .setDescription(
-        '-مرحبا بك داخل لوحة تَفعيل الأعضاء لدى ساوث.\n' +
-        '- لتفعيل حسابك إضغط على الزر ادناة وأكتب ايديك سوني ، وإنتظر قبول الإدارة.'
-     .setImage('attachment://B8A84AB1-3F85-4FA5-B4C7-47486F720646.png');
-      );
+  .setDescription(
+    '-مرحبا بك داخل لوحة تَفعيل الأعضاء لدى ساوث.\n' +
+    '- لتفعيل حسابك إضغط على الزر ادناة وأكتب ايديك سوني ، وإنتظر قبول الإدارة.'
+  )
+  .setImage('attachment://B8A84AB1-3F85-4FA5-B4C7-47486F720646.png');
 
     const button = new ButtonBuilder()
       .setCustomId('activate_member')
