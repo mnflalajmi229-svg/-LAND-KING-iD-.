@@ -11,9 +11,9 @@ const {
   ModalBuilder,
   TextInputBuilder,
   TextInputStyle,
+  StringSelectMenuBuilder,
   Events
 } = require('discord.js');
-StringSelectMenuBuilder,
 const client = new Client({
   intents: [
     GatewayIntentBits.Guilds,
