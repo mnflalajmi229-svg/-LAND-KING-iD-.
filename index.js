@@ -102,4 +102,4 @@ client.on(Events.InteractionCreate, async interaction => {
   }
 });
 
-client.login(process.env.MTU3NjE1NDg3MTAxMzU3MjczMA.GcJ32h.NMPdkkGZIKDlCe6Wn-D8C0F6cytdvzRma0ZVFw);
+client.login(process.env.TOKEN);
