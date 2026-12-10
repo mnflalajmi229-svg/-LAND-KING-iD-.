@@ -1,14 +1,14 @@
+
 {
-  "name": "land-king",
+  "name": "south-town-bot",
   "version": "1.0.0",
-  "description": "LAND KING Discord Bot",
+  "description": "SOUTH TOWN Discord Bot",
   "main": "index.js",
   "scripts": {
     "start": "node index.js"
   },
   "dependencies": {
-    "better-sqlite3": "^11.0.0",
-    "discord.js": "^14.0.0",
-    "dotenv": "^16.4.5"
+    "discord.js": "^14.19.3",
+    "dotenv": "^16.4.7"
   }
 }
