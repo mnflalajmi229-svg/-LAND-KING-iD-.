@@ -33,7 +33,6 @@ client.on(Events.MessageCreate, async message => {
   if (message.author.bot) return;
 
   if (message.content === '-لوحة-التفعيل') {
-    const embed = new EmbedBuilder()
 const embed = new EmbedBuilder()
   .setColor('#D60000')
   .setDescription(
