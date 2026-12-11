@@ -43,6 +43,7 @@ const COMPLAINT_CATEGORY_ID = '1581008612732575777';
 const COMPLAINT_REVIEW_CATEGORY_ID = '1581008845336215562';
 
 const DELETE_ROLE_ID = '1580861654076362854';
+const REVIEW_ROLE_ID = '1581012645593620590';
 
 const PANEL_IMAGE = './B8A84AB1-3F85-4FA5-B4C7-47486F720646.png';
 
@@ -92,8 +93,14 @@ function isManagedTicket(channel) {
   );
 }
 
-async function getMember(interaction) {
-  return interaction.guild.members.fetch(interaction.user.id);
+async function isSupportStaff(interaction) {
+  const member = await getMember(interaction);
+  return member.roles.cache.has(SUPPORT_ROLE_ID);
+}
+
+async function isReviewStaff(interaction) {
+  const member = await getMember(interaction);
+  return member.roles.cache.has(REVIEW_ROLE_ID);
 }
 
 async function isSupportStaff(interaction) {
