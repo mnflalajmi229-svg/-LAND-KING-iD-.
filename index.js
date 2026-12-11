@@ -1,4 +1,5 @@
 
+
 require('dotenv').config();
 
 const {
@@ -36,10 +37,32 @@ const ADD_ROLE_ID = '1580601949332705481';
 
 const SUPPORT_ROLE_ID = '1580845777180430406';
 const SUPPORT_CATEGORY_ID = '1580858218869952542';
-const REVIEW_CATEGORY_ID = '1580858590862909441';
+const SUPPORT_REVIEW_CATEGORY_ID = '1580858590862909441';
+
+const COMPLAINT_CATEGORY_ID = '1581008612732575777';
+const COMPLAINT_REVIEW_CATEGORY_ID = '1581008845336215562';
+
 const DELETE_ROLE_ID = '1580861654076362854';
 
 const PANEL_IMAGE = './B8A84AB1-3F85-4FA5-B4C7-47486F720646.png';
+
+// =====================================
+// أنواع التذاكر
+// =====================================
+
+const TICKET_TYPES = {
+  support: {
+    prefix: 'support',
+    openCategory: SUPPORT_CATEGORY_ID,
+    reviewCategory: SUPPORT_REVIEW_CATEGORY_ID
+  },
+
+  complaint: {
+    prefix: 'complaint',
+    openCategory: COMPLAINT_CATEGORY_ID,
+    reviewCategory: COMPLAINT_REVIEW_CATEGORY_ID
+  }
+};
 
 // =====================================
 // أدوات مساعدة
@@ -49,6 +72,7 @@ function getTicketData(channel) {
   const topic = channel.topic || '';
 
   return {
+    type: topic.match(/type:(support|complaint)/)?.[1] || 'support',
     owner: topic.match(/owner:(\d+)/)?.[1],
     claimer: topic.match(/claimer:(\d+)/)?.[1] || '0',
     status: topic.match(/status:(open|closed)/)?.[1] || 'open',
@@ -57,11 +81,19 @@ function getTicketData(channel) {
 }
 
 function makeTicketTopic(data) {
-  return `type:support|owner:${data.owner}|claimer:${data.claimer}|status:${data.status}|evaluation:${data.evaluation || 'none'}`;
+  return `type:${data.type}|owner:${data.owner}|claimer:${data.claimer}|status:${data.status}|evaluation:${data.evaluation || 'none'}`;
+}
+
+function isManagedTicket(channel) {
+  return Boolean(
+    channel &&
+    channel.type === ChannelType.GuildText &&
+    /type:(support|complaint)/.test(channel.topic || '')
+  );
 }
 
 async function getMember(interaction) {
-  return await interaction.guild.members.fetch(interaction.user.id);
+  return interaction.guild.members.fetch(interaction.user.id);
 }
 
 async function isSupportStaff(interaction) {
@@ -69,12 +101,6 @@ async function isSupportStaff(interaction) {
 
   return member.roles.cache.has(SUPPORT_ROLE_ID) ||
     member.permissions.has(PermissionFlagsBits.Administrator);
-}
-
-function isSupportTicket(channel) {
-  return channel &&
-    channel.type === ChannelType.GuildText &&
-    channel.topic?.includes('type:support');
 }
 
 function ticketControlMenu() {
@@ -122,10 +148,7 @@ function openTicketButtons(claimed = false) {
       .setStyle(ButtonStyle.Danger)
   );
 
-  return [
-    row,
-    ticketControlMenu()
-  ];
+  return [row, ticketControlMenu()];
 }
 
 // =====================================
@@ -144,7 +167,6 @@ client.on(Events.MessageCreate, async message => {
   if (message.author.bot) return;
 
   try {
-
     // لوحة التفعيل
     if (message.content === '-لوحة-التفعيل') {
       const embed = new EmbedBuilder()
@@ -251,12 +273,11 @@ client.on(Events.MessageCreate, async message => {
 // =====================================
 
 client.on(Events.InteractionCreate, async interaction => {
-
   try {
 
-    // ---------------------------------
+    // =================================
     // زر التفعيل
-    // ---------------------------------
+    // =================================
 
     if (
       interaction.isButton() &&
@@ -281,9 +302,9 @@ client.on(Events.InteractionCreate, async interaction => {
       return;
     }
 
-    // ---------------------------------
+    // =================================
     // نموذج التفعيل
-    // ---------------------------------
+    // =================================
 
     if (
       interaction.isModalSubmit() &&
@@ -323,9 +344,9 @@ client.on(Events.InteractionCreate, async interaction => {
       return;
     }
 
-    // ---------------------------------
+    // =================================
     // اختيار نوع التذكرة
-    // ---------------------------------
+    // =================================
 
     if (
       interaction.isStringSelectMenu() &&
@@ -333,8 +354,7 @@ client.on(Events.InteractionCreate, async interaction => {
     ) {
       const selected = interaction.values[0];
 
-      // السبورت فقط مفعل حالياً
-      if (selected !== 'support') {
+      if (!TICKET_TYPES[selected]) {
         await interaction.reply({
           content: 'هذا النوع من التذاكر لم يتم تفعيله بعد.',
           ephemeral: true
@@ -345,16 +365,20 @@ client.on(Events.InteractionCreate, async interaction => {
       await interaction.deferReply({ ephemeral: true });
 
       const guild = interaction.guild;
+      const config = TICKET_TYPES[selected];
 
-      // التأكد من عدم وجود تذكرة مفتوحة لنفس العضو
       const allChannels = await guild.channels.fetch();
 
-      const existingTicket = allChannels.find(channel =>
-        channel &&
-        isSupportTicket(channel) &&
-        getTicketData(channel).owner === interaction.user.id &&
-        getTicketData(channel).status === 'open'
-      );
+      // منع فتح أكثر من تذكرة مفتوحة من نفس النوع
+      const existingTicket = allChannels.find(channel => {
+        if (!channel || !isManagedTicket(channel)) return false;
+
+        const data = getTicketData(channel);
+
+        return data.type === selected &&
+          data.owner === interaction.user.id &&
+          data.status === 'open';
+      });
 
       if (existingTicket) {
         await interaction.editReply({
@@ -363,13 +387,14 @@ client.on(Events.InteractionCreate, async interaction => {
         return;
       }
 
-      // حساب الرقم التالي من القنوات الموجودة
+      // حساب رقم التذكرة التالية
       let highestNumber = 0;
+      const numberPattern = new RegExp(`^${config.prefix}-(\\d+)$`, 'i');
 
       for (const channel of allChannels.values()) {
         if (!channel) continue;
 
-        const match = channel.name.match(/^support-(\d+)$/i);
+        const match = channel.name.match(numberPattern);
 
         if (match) {
           highestNumber = Math.max(
@@ -380,18 +405,22 @@ client.on(Events.InteractionCreate, async interaction => {
       }
 
       const ticketNumber = highestNumber + 1;
-      const ticketName = `support-${ticketNumber}`;
+      const ticketName = `${config.prefix}-${ticketNumber}`;
 
+      // إنشاء قناة التذكرة
       const ticketChannel = await guild.channels.create({
         name: ticketName,
         type: ChannelType.GuildText,
-        parent: SUPPORT_CATEGORY_ID,
+        parent: config.openCategory,
+
         topic: makeTicketTopic({
+          type: selected,
           owner: interaction.user.id,
           claimer: '0',
           status: 'open',
           evaluation: ''
         }),
+
         permissionOverwrites: [
           {
             id: guild.id,
@@ -427,15 +456,34 @@ client.on(Events.InteractionCreate, async interaction => {
         ]
       });
 
-      const ticketEmbed = new EmbedBuilder()
-        .setColor('#D60000')
-        .setDescription(
-          `**مرحبا بك داخل تذكرة طاقم الإدارة والدعم لدى ساوث.**\n\n` +
-          `3 - يُرجى عزيزي العضو كتابة مُبتغاك بالكامل سواء مساعدة أو رتبة معينة وإنتظار الاداري المطلوب.\n\n` +
-          `٢ - نتمنى لكُم التوفيق والامتنان الكامِل.\n\n` +
-          `__**ConTroL For TickeT on STRP**__`
-        );
+      let ticketEmbed;
 
+      if (selected === 'complaint') {
+        ticketEmbed = new EmbedBuilder()
+          .setColor('#D60000')
+          .setTitle('SOUTH TOWN | Complaint')
+          .setDescription(
+            '**مرحبا بك داخل تذكرة الشكاوى لدى ساوث.**\n\n' +
+            '**1 - يرجى عزيزي العضو شرح الشكوى بالكامل مع توضيح تفاصيل المشكلة.**\n\n' +
+            '**2 - يرجى إرفاق الأدلة والصور إن وجدت.**\n\n' +
+            '**3 - يُرجى عدم الإزعاج أو منشن الإدارة بشكل متكرر، وسيتم الرد عليك بأقرب وقت.**\n\n' +
+            '**نتمنى لكم التوفيق والامتنان الكامل.**\n\n' +
+            '__**ConTroL For TickeT on STRP**__'
+          )
+          .setFooter({ text: '© SOUTH TOWN | 2026' });
+
+      } else {
+        ticketEmbed = new EmbedBuilder()
+          .setColor('#D60000')
+          .setDescription(
+            '**مرحبا بك داخل تذكرة طاقم الإدارة والدعم لدى ساوث.**\n\n' +
+            '3 - يُرجى عزيزي العضو كتابة مُبتغاك بالكامل سواء مساعدة أو رتبة معينة وإنتظار الاداري المطلوب.\n\n' +
+            '٢ - نتمنى لكُم التوفيق والامتنان الكامِل.\n\n' +
+            '__**ConTroL For TickeT on STRP**__'
+          );
+      }
+
+      // منشن العضو ورتبة الدعم
       await ticketChannel.send({
         content: `<@&${SUPPORT_ROLE_ID}> <@${interaction.user.id}>`,
         embeds: [ticketEmbed],
@@ -449,24 +497,24 @@ client.on(Events.InteractionCreate, async interaction => {
       return;
     }
 
-    // ---------------------------------
+    // =================================
     // التحقق من أن التفاعل داخل تذكرة
-    // ---------------------------------
+    // =================================
 
     if (
       interaction.customId?.startsWith('support_') &&
-      !isSupportTicket(interaction.channel)
+      !isManagedTicket(interaction.channel)
     ) {
       await interaction.reply({
-        content: 'هذا الأمر يعمل داخل تذاكر السبورت فقط.',
+        content: 'هذا الأمر يعمل داخل التذاكر فقط.',
         ephemeral: true
       });
       return;
     }
 
-    // ---------------------------------
+    // =================================
     // استلام التذكرة
-    // ---------------------------------
+    // =================================
 
     if (
       interaction.isButton() &&
@@ -481,6 +529,14 @@ client.on(Events.InteractionCreate, async interaction => {
       }
 
       const data = getTicketData(interaction.channel);
+
+      if (data.status !== 'open') {
+        await interaction.reply({
+          content: 'هذه التذكرة مغلقة.',
+          ephemeral: true
+        });
+        return;
+      }
 
       if (data.claimer !== '0') {
         await interaction.reply({
@@ -499,16 +555,15 @@ client.on(Events.InteractionCreate, async interaction => {
       });
 
       await interaction.followUp({
-        content: `تم استلام التذكرة بواسطة ${interaction.user}`,
-        ephemeral: false
+        content: `تم استلام التذكرة بواسطة ${interaction.user}`
       });
 
       return;
     }
 
-    // ---------------------------------
+    // =================================
     // فك استلام التذكرة
-    // ---------------------------------
+    // =================================
 
     if (
       interaction.isButton() &&
@@ -532,12 +587,9 @@ client.on(Events.InteractionCreate, async interaction => {
         return;
       }
 
-      if (
-        data.claimer !== interaction.user.id &&
-        !(await isSupportStaff(interaction))
-      ) {
+      if (data.status !== 'open') {
         await interaction.reply({
-          content: 'لا يمكنك فك استلام تذكرة استلمها إداري آخر.',
+          content: 'لا يمكن فك استلام تذكرة مغلقة.',
           ephemeral: true
         });
         return;
@@ -552,16 +604,15 @@ client.on(Events.InteractionCreate, async interaction => {
       });
 
       await interaction.followUp({
-        content: 'تم فك استلام التذكرة.',
-        ephemeral: false
+        content: 'تم فك استلام التذكرة.'
       });
 
       return;
     }
 
-    // ---------------------------------
+    // =================================
     // إغلاق التذكرة ونقلها للتقييم
-    // ---------------------------------
+    // =================================
 
     if (
       interaction.isButton() &&
@@ -576,9 +627,20 @@ client.on(Events.InteractionCreate, async interaction => {
       }
 
       const data = getTicketData(interaction.channel);
+
+      if (data.status === 'closed') {
+        await interaction.reply({
+          content: 'التذكرة مغلقة بالفعل.',
+          ephemeral: true
+        });
+        return;
+      }
+
       data.status = 'closed';
 
-      await interaction.channel.setParent(REVIEW_CATEGORY_ID);
+      const config = TICKET_TYPES[data.type];
+
+      await interaction.channel.setParent(config.reviewCategory);
       await interaction.channel.setTopic(makeTicketTopic(data));
 
       await interaction.update({
@@ -626,9 +688,9 @@ client.on(Events.InteractionCreate, async interaction => {
       return;
     }
 
-    // ---------------------------------
+    // =================================
     // تقييم الإداري
-    // ---------------------------------
+    // =================================
 
     if (
       interaction.isButton() &&
@@ -642,6 +704,22 @@ client.on(Events.InteractionCreate, async interaction => {
       if (data.status !== 'closed') {
         await interaction.reply({
           content: 'لا يمكن تقييم تذكرة مفتوحة.',
+          ephemeral: true
+        });
+        return;
+      }
+
+      if (!(await isSupportStaff(interaction))) {
+        await interaction.reply({
+          content: 'التقييم مخصص لطاقم الدعم.',
+          ephemeral: true
+        });
+        return;
+      }
+
+      if (data.evaluation) {
+        await interaction.reply({
+          content: 'تم تقييم هذه التذكرة مسبقاً.',
           ephemeral: true
         });
         return;
@@ -672,9 +750,9 @@ client.on(Events.InteractionCreate, async interaction => {
       return;
     }
 
-    // ---------------------------------
-    // حذف التذكرة - الرتبة المحددة فقط
-    // ---------------------------------
+    // =================================
+    // حذف التذكرة
+    // =================================
 
     if (
       interaction.isButton() &&
@@ -702,9 +780,9 @@ client.on(Events.InteractionCreate, async interaction => {
       return;
     }
 
-    // ---------------------------------
+    // =================================
     // قائمة التحكم
-    // ---------------------------------
+    // =================================
 
     if (
       interaction.isStringSelectMenu() &&
@@ -763,16 +841,16 @@ client.on(Events.InteractionCreate, async interaction => {
 
         await interaction.reply({
           content: `<@${data.owner}> نرجو منك الحضور إلى تذكرتك ${interaction.channel}`,
-          ephemeral: false
+          allowedMentions: { users: [data.owner] }
         });
 
         return;
       }
     }
 
-    // ---------------------------------
+    // =================================
     // اختيار عضو لإضافته
-    // ---------------------------------
+    // =================================
 
     if (
       interaction.isUserSelectMenu() &&
@@ -799,9 +877,9 @@ client.on(Events.InteractionCreate, async interaction => {
       return;
     }
 
-    // ---------------------------------
+    // =================================
     // نموذج تغيير اسم التذكرة
-    // ---------------------------------
+    // =================================
 
     if (
       interaction.isModalSubmit() &&
