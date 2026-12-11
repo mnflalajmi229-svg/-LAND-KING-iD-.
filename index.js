@@ -1,5 +1,6 @@
 
 
+
 require('dotenv').config();
 
 const {
@@ -69,6 +70,10 @@ const TICKET_TYPES = {
 // أدوات مساعدة
 // =====================================
 
+async function getMember(interaction) {
+  return interaction.guild.members.fetch(interaction.user.id);
+}
+
 function getTicketData(channel) {
   const topic = channel.topic || '';
 
@@ -93,21 +98,16 @@ function isManagedTicket(channel) {
   );
 }
 
+// الدعم فقط، بدون صلاحية Administrator
 async function isSupportStaff(interaction) {
   const member = await getMember(interaction);
   return member.roles.cache.has(SUPPORT_ROLE_ID);
 }
 
+// رتبة المراجعة فقط
 async function isReviewStaff(interaction) {
   const member = await getMember(interaction);
   return member.roles.cache.has(REVIEW_ROLE_ID);
-}
-
-async function isSupportStaff(interaction) {
-  const member = await getMember(interaction);
-
-  return member.roles.cache.has(SUPPORT_ROLE_ID) ||
-    member.permissions.has(PermissionFlagsBits.Administrator);
 }
 
 function ticketControlMenu() {
@@ -647,8 +647,34 @@ client.on(Events.InteractionCreate, async interaction => {
 
       const config = TICKET_TYPES[data.type];
 
+      // نقل التذكرة إلى قسم المراجعة
       await interaction.channel.setParent(config.reviewCategory);
       await interaction.channel.setTopic(makeTicketTopic(data));
+
+      // إخفاء التذكرة عن الجميع ما عدا رتبة المراجعة والبوت
+      await interaction.channel.permissionOverwrites.set([
+        {
+          id: interaction.guild.id,
+          deny: [PermissionFlagsBits.ViewChannel]
+        },
+        {
+          id: REVIEW_ROLE_ID,
+          allow: [
+            PermissionFlagsBits.ViewChannel,
+            PermissionFlagsBits.ReadMessageHistory
+          ]
+        },
+        {
+          id: client.user.id,
+          allow: [
+            PermissionFlagsBits.ViewChannel,
+            PermissionFlagsBits.SendMessages,
+            PermissionFlagsBits.ReadMessageHistory,
+            PermissionFlagsBits.ManageChannels,
+            PermissionFlagsBits.ManageMessages
+          ]
+        }
+      ]);
 
       await interaction.update({
         components: []
@@ -687,8 +713,7 @@ client.on(Events.InteractionCreate, async interaction => {
         embeds: [reviewEmbed],
         components: [
           evaluationRow,
-          deleteRow,
-          ticketControlMenu()
+          deleteRow
         ]
       });
 
@@ -716,9 +741,9 @@ client.on(Events.InteractionCreate, async interaction => {
         return;
       }
 
-      if (!(await isSupportStaff(interaction))) {
+      if (!(await isReviewStaff(interaction))) {
         await interaction.reply({
-          content: 'التقييم مخصص لطاقم الدعم.',
+          content: 'التقييم مخصص لرتبة المراجعة فقط.',
           ephemeral: true
         });
         return;
@@ -795,6 +820,24 @@ client.on(Events.InteractionCreate, async interaction => {
       interaction.isStringSelectMenu() &&
       interaction.customId === 'support_control'
     ) {
+      if (!(await isSupportStaff(interaction))) {
+        await interaction.reply({
+          content: 'هذه القائمة مخصصة لرتبة الدعم فقط.',
+          ephemeral: true
+        });
+        return;
+      }
+
+      const data = getTicketData(interaction.channel);
+
+      if (data.status !== 'open') {
+        await interaction.reply({
+          content: 'لا يمكن استخدام التحكم في تذكرة مغلقة.',
+          ephemeral: true
+        });
+        return;
+      }
+
       const selected = interaction.values[0];
 
       if (selected === 'rename') {
@@ -836,8 +879,6 @@ client.on(Events.InteractionCreate, async interaction => {
       }
 
       if (selected === 'call_member') {
-        const data = getTicketData(interaction.channel);
-
         if (!data.owner) {
           await interaction.reply({
             content: 'لم أستطع تحديد صاحب التذكرة.',
@@ -863,6 +904,24 @@ client.on(Events.InteractionCreate, async interaction => {
       interaction.isUserSelectMenu() &&
       interaction.customId === 'support_add_member'
     ) {
+      if (!(await isSupportStaff(interaction))) {
+        await interaction.reply({
+          content: 'إضافة الأعضاء مخصصة لرتبة الدعم فقط.',
+          ephemeral: true
+        });
+        return;
+      }
+
+      const data = getTicketData(interaction.channel);
+
+      if (data.status !== 'open') {
+        await interaction.reply({
+          content: 'لا يمكن إضافة عضو إلى تذكرة مغلقة.',
+          ephemeral: true
+        });
+        return;
+      }
+
       const userId = interaction.values[0];
 
       await interaction.channel.permissionOverwrites.edit(userId, {
@@ -892,6 +951,24 @@ client.on(Events.InteractionCreate, async interaction => {
       interaction.isModalSubmit() &&
       interaction.customId === 'support_rename_modal'
     ) {
+      if (!(await isSupportStaff(interaction))) {
+        await interaction.reply({
+          content: 'تغيير اسم التذكرة مخصص لرتبة الدعم فقط.',
+          ephemeral: true
+        });
+        return;
+      }
+
+      const data = getTicketData(interaction.channel);
+
+      if (data.status !== 'open') {
+        await interaction.reply({
+          content: 'لا يمكن تغيير اسم تذكرة مغلقة.',
+          ephemeral: true
+        });
+        return;
+      }
+
       const newName = interaction.fields
         .getTextInputValue('new_ticket_name')
         .trim()
