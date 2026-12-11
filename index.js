@@ -2,7 +2,8 @@
 
 
 require('dotenv').config();
-
+const fs = require('node:fs/promises');
+const path = require('node:path');
 const {
   Client,
   GatewayIntentBits,
@@ -47,7 +48,44 @@ const DELETE_ROLE_ID = '1580861654076362854';
 const REVIEW_ROLE_ID = '1581012645593620590';
 
 const PANEL_IMAGE = './B8A84AB1-3F85-4FA5-B4C7-47486F720646.png';
+const TICKET_COUNTER_FILE = path.join(__dirname, 'ticket-counters.json');
 
+async function getNextTicketNumber(prefix, channels) {
+  let counters = {};
+
+  try {
+    counters = JSON.parse(
+      await fs.readFile(TICKET_COUNTER_FILE, 'utf8')
+    );
+  } catch {
+    counters = {};
+  }
+
+  const numberPattern = new RegExp(`^${prefix}-(\\d+)$`, 'i');
+
+  for (const channel of channels.values()) {
+    if (!channel) continue;
+
+    const match = channel.name.match(numberPattern);
+
+    if (match) {
+      counters[prefix] = Math.max(
+        counters[prefix] || 0,
+        Number(match[1])
+      );
+    }
+  }
+
+  counters[prefix] = (counters[prefix] || 0) + 1;
+
+  await fs.writeFile(
+    TICKET_COUNTER_FILE,
+    JSON.stringify(counters, null, 2),
+    'utf8'
+  );
+
+  return counters[prefix];
+}
 // =====================================
 // أنواع التذاكر
 // =====================================
