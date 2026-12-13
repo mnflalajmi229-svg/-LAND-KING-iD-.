@@ -48,6 +48,7 @@ const REVIEW_ROLE_ID = '1581012645593620590';
 
 const PANEL_IMAGE = './B8A84AB1-3F85-4FA5-B4C7-47486F720646.png';
 
+const MANAGEMENT_CATEGORY_ID = '1581730554385137755';
 // حفظ أرقام التذاكر في Railway Volume
 const DATA_DIR = process.env.TICKET_DATA_DIR || __dirname;
 const TICKET_COUNTER_FILE = path.join(DATA_DIR, 'ticket-counters.json');
@@ -107,6 +108,12 @@ const TICKET_TYPES = {
     openCategory: COMPLAINT_CATEGORY_ID,
     reviewCategory: COMPLAINT_REVIEW_CATEGORY_ID
   }
+
+  management: {
+  prefix: 'high-management',
+  openCategory: MANAGEMENT_CATEGORY_ID,
+  reviewCategory: null
+}
 };
 // =====================================
 // أدوات مساعدة
@@ -627,12 +634,23 @@ client.on(Events.InteractionCreate, async interaction => {
         return;
       }
 
-      data.status = 'closed';
-      const config = TICKET_TYPES[data.type];
+ data.status = 'closed';
+const config = TICKET_TYPES[data.type];
 
-      await interaction.channel.setParent(config.reviewCategory);
-      await interaction.channel.setTopic(makeTicketTopic(data));
+// حذف تذكرة الإدارة العليا مباشرة
+if (data.type === 'management') {
+  await interaction.reply({
+    content: 'تم إغلاق تذكرة الإدارة العليا وحذفها.',
+    ephemeral: true
+  });
 
+  await interaction.channel.delete('إغلاق تذكرة الإدارة العليا');
+  return;
+}
+
+// إغلاق باقي أنواع التذاكر بالطريقة المعتادة
+await interaction.channel.setParent(config.reviewCategory);
+await interaction.channel.setTopic(makeTicketTopic(data));
       // إخفاء التذكرة عن الجميع عدا رتبة المراجعة والبوت
       await interaction.channel.permissionOverwrites.set([
         {
