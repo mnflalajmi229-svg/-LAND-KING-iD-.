@@ -606,33 +606,37 @@ client.on(Events.InteractionCreate, async interaction => {
         components: openTicketButtons(true)
       });
 
-      // رسالة الاستلام لجميع أنواع التذاكر
-      await interaction.channel.send({
-        content:
-          `عزيزي العضو لقد تم إستلام تذكرتك من قبل الاداري ${interaction.user} يرجى الالتزام بالقواعد وإحترام اداري طاقم ساوث.\n` +
+   
+      // بانل استلام التذكرة
+      const claimEmbed = new EmbedBuilder()
+        .setColor('#D60000')
+        .setDescription(
+          `عزيزي العضو لقد تم إستلام تذكرتك من قبل الاداري ${interaction.user} يرجى الالتزام بالقواعد وإحترام اداري طاقم ساوث.\n\n` +
           '- طاقم ساوث يتمنى لك كامل التوفيق\n' +
           'المهني والتقني.'
+        )
+        .setFooter({ text: '© SOUTH TOWN | 2026' });
+
+      await interaction.channel.send({
+        embeds: [claimEmbed]
       });
 
       return;
     }
 
-    // فك استلام التذكرة
-    if (
-      interaction.isButton() &&
-      interaction.customId === 'support_unclaim'
-    ) {
-      const data = getTicketData(interaction.channel);
+// بانل ترك التذكرة
+const unclaimEmbed = new EmbedBuilder()
+  .setColor('#D60000')
+  .setDescription(
+    `تم ترك التذكرة من قبل الاداري ${interaction.user}\n\n` +
+    'عزيزي العضو انتظر حتى يأتي احد اعضاء طاقم الادارة ليستكمل في خدمتك.\n\n' +
+    'مع تحيات ادارة ساوث.'
+  )
+  .setFooter({ text: '© SOUTH TOWN | 2026' });
 
-      if (!(await isTicketStaff(interaction, data))) {
-        await interaction.reply({
-          content: data.type === 'management'
-            ? 'هذا الزر مخصص لرتبة الإدارة العليا.'
-            : 'هذا الزر مخصص لطاقم الدعم.',
-          ephemeral: true
-        });
-        return;
-      }
+await interaction.channel.send({
+  embeds: [unclaimEmbed]
+});
 
       if (data.status !== 'open' || data.claimer === '0') {
         await interaction.reply({
