@@ -606,7 +606,39 @@ client.on(Events.InteractionCreate, async interaction => {
         components: openTicketButtons(true)
       });
 
-   
+
+    // استلام التذكرة
+    if (
+      interaction.isButton() &&
+      interaction.customId === 'support_claim'
+    ) {
+      const data = getTicketData(interaction.channel);
+
+      if (!(await isTicketStaff(interaction, data))) {
+        await interaction.reply({
+          content: data.type === 'management'
+            ? 'هذا الزر مخصص لرتبة الإدارة العليا.'
+            : 'هذا الزر مخصص لطاقم الدعم.',
+          ephemeral: true
+        });
+        return;
+      }
+
+      if (data.status !== 'open' || data.claimer !== '0') {
+        await interaction.reply({
+          content: 'التذكرة مغلقة أو مستلمة بالفعل.',
+          ephemeral: true
+        });
+        return;
+      }
+
+      data.claimer = interaction.user.id;
+      await interaction.channel.setTopic(makeTicketTopic(data));
+
+      await interaction.update({
+        components: openTicketButtons(true)
+      });
+
       // بانل استلام التذكرة
       const claimEmbed = new EmbedBuilder()
         .setColor('#D60000')
@@ -624,19 +656,20 @@ client.on(Events.InteractionCreate, async interaction => {
       return;
     }
 
-// بانل ترك التذكرة
-const unclaimEmbed = new EmbedBuilder()
-  .setColor('#D60000')
-  .setDescription(
-    `تم ترك التذكرة من قبل الاداري ${interaction.user}\n\n` +
-    'عزيزي العضو انتظر حتى يأتي احد اعضاء طاقم الادارة ليستكمل في خدمتك.\n\n' +
-    'مع تحيات ادارة ساوث.'
-  )
-  .setFooter({ text: '© SOUTH TOWN | 2026' });
+    // ترك التذكرة
+    if (
+      interaction.isButton() &&
+      interaction.customId === 'support_unclaim'
+    ) {
+      const data = getTicketData(interaction.channel);
 
-await interaction.channel.send({
-  embeds: [unclaimEmbed]
-});
+      if (!(await isTicketStaff(interaction, data))) {
+        await interaction.reply({
+          content: 'ما عندك صلاحية ترك التذكرة.',
+          ephemeral: true
+        });
+        return;
+      }
 
       if (data.status !== 'open' || data.claimer === '0') {
         await interaction.reply({
@@ -653,12 +686,28 @@ await interaction.channel.send({
         components: openTicketButtons(false)
       });
 
+      // بانل ترك التذكرة
+      const unclaimEmbed = new EmbedBuilder()
+        .setColor('#D60000')
+        .setDescription(
+          `تم ترك التذكرة من قبل الاداري ${interaction.user}\n\n` +
+          'عزيزي العضو انتظر حتى يأتي احد اعضاء طاقم الادارة ليستكمل في خدمتك.\n\n' +
+          'مع تحيات ادارة ساوث.'
+        )
+        .setFooter({ text: '© SOUTH TOWN | 2026' });
+
+      await interaction.channel.send({
+        embeds: [unclaimEmbed]
+      });
+
       await interaction.followUp({
-        content: 'تم فك استلام التذكرة.'
+        content: 'تم فك استلام التذكرة.',
+        ephemeral: true
       });
 
       return;
     }
+
 
     // إغلاق التذكرة
     if (
