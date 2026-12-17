@@ -1,4 +1,3 @@
-
 require('dotenv').config();
 
 const fs = require('node:fs/promises');
@@ -48,6 +47,9 @@ const DELETE_ROLE_ID = '1580861654076362854';
 const REVIEW_ROLE_ID = '1581012645593620590';
 
 const MANAGEMENT_CATEGORY_ID = '1581730554385137755';
+
+const ITEM_ROLE_ID = '1582842968690393280';
+const ITEM_CATEGORY_ID = '1583058624463511562';
 
 const PANEL_IMAGE = './B8A84AB1-3F85-4FA5-B4C7-47486F720646.png';
 
@@ -115,6 +117,12 @@ const TICKET_TYPES = {
     prefix: 'high-management',
     openCategory: MANAGEMENT_CATEGORY_ID,
     reviewCategory: null
+  },
+
+  add_item: {
+    prefix: 'add-item',
+    openCategory: ITEM_CATEGORY_ID,
+    reviewCategory: SUPPORT_REVIEW_CATEGORY_ID
   }
 };
 
@@ -130,7 +138,7 @@ function getTicketData(channel) {
   const topic = channel.topic || '';
 
   return {
-    type: topic.match(/type:(support|complaint|management)/)?.[1] || 'support',
+    type: topic.match(/type:(support|complaint|management|add_item)/)?.[1] || 'support',
     owner: topic.match(/owner:(\d+)/)?.[1],
     claimer: topic.match(/claimer:(\d+)/)?.[1] || '0',
     status: topic.match(/status:(open|closed)/)?.[1] || 'open',
@@ -146,7 +154,7 @@ function isManagedTicket(channel) {
   return Boolean(
     channel &&
     channel.type === ChannelType.GuildText &&
-    /type:(support|complaint|management)/.test(channel.topic || '')
+    /type:(support|complaint|management|add_item)/.test(channel.topic || '')
   );
 }
 
@@ -160,10 +168,19 @@ async function isReviewStaff(interaction) {
   return member.roles.cache.has(REVIEW_ROLE_ID);
 }
 
+async function isItemStaff(interaction) {
+  const member = await getMember(interaction);
+  return member.roles.cache.has(ITEM_ROLE_ID);
+}
+
 // تحديد الرتبة المسؤولة حسب نوع التذكرة
 async function isTicketStaff(interaction, data) {
   if (data.type === 'management') {
     return await isReviewStaff(interaction);
+  }
+
+  if (data.type === 'add_item') {
+    return await isItemStaff(interaction);
   }
 
   return await isSupportStaff(interaction);
@@ -238,9 +255,9 @@ client.on(Events.MessageCreate, async message => {
       const embed = new EmbedBuilder()
         .setColor('#D60000')
         .setDescription(
-          '# **تفعيل الأعضاء**\n\n' +
-          '## **مرحبا بك داخل لوحة تفعيل الأعضاء لدى ساوث.**\n\n' +
-          '**لتفعيل حسابك اضغط على الزر أدناه واكتب ايديك سوني.**'
+          '__**تفعيل الأعضاء**__\n\n' +
+          '__**مرحبا بك داخل لوحة تفعيل الأعضاء لدى ساوث.**__\n\n' +
+          '__**لتفعيل حسابك اضغط على الزر أدناه واكتب ايديك سوني.**__'
         )
         .setImage('attachment://B8A84AB1-3F85-4FA5-B4C7-47486F720646.png');
 
@@ -266,17 +283,17 @@ client.on(Events.MessageCreate, async message => {
         .setColor('#D60000')
         .setTitle("ST's Tickets")
         .setDescription(
-          '**1 - Support Team**\n' +
-          'طاقم الإدارة والدعم.\n\n' +
-          '**2 - Complaint Team**\n' +
-          'تذكرة مخصصة للشكاوي.\n\n' +
-          '**3 - High Management Team**\n' +
-          'تذكرة الإدارة العليا.\n\n' +
-          '**4 - Add Item Ticket**\n' +
-          'مخصص لأغراض اللاعبين في الرول.\n\n' +
-          '**5 - Store Ticket**\n' +
-          'مخصص لشراء العضويات والدفع.\n\n' +
-          '**❤️ - تسعى إدارة السيرفر لخدمة جميع اللاعبين وتتمنى لكم التوفيق.**'
+          '__**1 - Support Team**__\n' +
+          '__**طاقم الإدارة والدعم.**__\n\n' +
+          '__**2 - Complaint Team**__\n' +
+          '__**تذكرة مخصصة للشكاوي.**__\n\n' +
+          '__**3 - High Management Team**__\n' +
+          '__**تذكرة الإدارة العليا.**__\n\n' +
+          '__**4 - Add Item Ticket**__\n' +
+          '__**مخصص لأغراض اللاعبين في الرول.**__\n\n' +
+          '__**5 - Store Ticket**__\n' +
+          '__**مخصص لشراء العضويات والدفع.**__\n\n' +
+          '__**❤️ - تسعى إدارة السيرفر لخدمة جميع اللاعبين وتتمنى لكم التوفيق.**__'
         )
         .setImage('attachment://B8A84AB1-3F85-4FA5-B4C7-47486F720646.png')
         .setFooter({ text: '© SOUTH TOWN | 2026' });
@@ -405,8 +422,7 @@ client.on(Events.InteractionCreate, async interaction => {
 
       return;
     }
-
-    // اختيار نوع التذكرة
+        // اختيار نوع التذكرة
     if (
       interaction.isStringSelectMenu() &&
       interaction.customId === 'st_ticket_menu'
@@ -454,9 +470,15 @@ client.on(Events.InteractionCreate, async interaction => {
       const ticketName = `${config.prefix}-${ticketNumber}`;
 
       // تحديد الرتبة المسؤولة عن التذكرة
-      const staffRoleToMention = selected === 'management'
-        ? REVIEW_ROLE_ID
-        : SUPPORT_ROLE_ID;
+      let staffRoleToMention;
+
+      if (selected === 'management') {
+        staffRoleToMention = REVIEW_ROLE_ID;
+      } else if (selected === 'add_item') {
+        staffRoleToMention = ITEM_ROLE_ID;
+      } else {
+        staffRoleToMention = SUPPORT_ROLE_ID;
+      }
 
       // إنشاء قناة التذكرة
       const ticketChannel = await guild.channels.create({
@@ -515,11 +537,11 @@ client.on(Events.InteractionCreate, async interaction => {
           .setColor('#D60000')
           .setTitle('SOUTH TOWN | Complaint')
           .setDescription(
-            '**مرحبا بك داخل تذكرة الشكاوى لدى ساوث.**\n\n' +
-            '**1 - يرجى عزيزي العضو شرح الشكوى بالكامل مع توضيح تفاصيل المشكلة.**\n\n' +
-            '**2 - يرجى إرفاق الأدلة والصور إن وجدت.**\n\n' +
-            '**3 - يُرجى عدم الإزعاج أو منشن الإدارة بشكل متكرر، وسيتم الرد عليك بأقرب وقت.**\n\n' +
-            '**نتمنى لكم التوفيق والامتنان الكامل.**\n\n' +
+            '__**مرحبا بك داخل تذكرة الشكاوى لدى ساوث.**__\n\n' +
+            '__**1 - يرجى عزيزي العضو شرح الشكوى بالكامل مع توضيح تفاصيل المشكلة.**__\n\n' +
+            '__**2 - يرجى إرفاق الأدلة والصور إن وجدت.**__\n\n' +
+            '__**3 - يُرجى عدم الإزعاج أو منشن الإدارة بشكل متكرر، وسيتم الرد عليك بأقرب وقت.**__\n\n' +
+            '__**نتمنى لكم التوفيق والامتنان الكامل.**__\n\n' +
             '__**ConTroL For TickeT on STRP**__'
           )
           .setFooter({ text: '© SOUTH TOWN | 2026' });
@@ -529,8 +551,20 @@ client.on(Events.InteractionCreate, async interaction => {
           .setColor('#D60000')
           .setTitle('SOUTH TOWN | High Management')
           .setDescription(
-            '**-مَرحبا بِكَم داخِل تَذكِرة الإدارة العُليا لدى ساوث .**\n\n' +
-            '**- يُرجى كتابة سَبب فتح التذكرة بوضوح ، وفتح التذكرة بدون سبب واضح يُؤدي إلى باند ( ساعة) .**'
+            '__**-مَرحبا بِكَم داخِل تَذكِرة الإدارة العُليا لدى ساوث .**__\n\n' +
+            '__**- يُرجى كتابة سَبب فتح التذكرة بوضوح ، وفتح التذكرة بدون سبب واضح يُؤدي إلى باند ( ساعة) .**__'
+          )
+          .setFooter({ text: '© SOUTH TOWN | 2026' });
+
+      } else if (selected === 'add_item') {
+        ticketEmbed = new EmbedBuilder()
+          .setColor('#D60000')
+          .setTitle('SOUTH TOWN | Add Item')
+          .setDescription(
+            '__**مرحبا بك داخل تذكرة الأغراض لدى ساوث .**__\n\n' +
+            '__**يُرجى عزيزي العضو كتابة إسم الغرض والمشكلة الي صارت معك بالتفصيل مع إرسال الدليل إن وجد .**__\n\n' +
+            '__**نتمنى لكُم التوفيق والامتنان الكامِل.**__\n\n' +
+            '__**ConTroL For TickeT on STRP**__'
           )
           .setFooter({ text: '© SOUTH TOWN | 2026' });
 
@@ -538,9 +572,9 @@ client.on(Events.InteractionCreate, async interaction => {
         ticketEmbed = new EmbedBuilder()
           .setColor('#D60000')
           .setDescription(
-            '**مرحبا بك داخل تذكرة طاقم الإدارة والدعم لدى ساوث.**\n\n' +
-            '**1 - يُرجى عزيزي العضو كتابة مُبتغاك بالكامل سواء مساعدة أو رتبة معينة وإنتظار الاداري المطلوب.**\n\n' +
-            '**2 - نتمنى لكم التوفيق والامتنان الكامل.**\n\n' +
+            '__**مرحبا بك داخل تذكرة طاقم الإدارة والدعم لدى ساوث.**__\n\n' +
+            '__**1 - يُرجى عزيزي العضو كتابة مُبتغاك بالكامل سواء مساعدة أو رتبة معينة وإنتظار الاداري المطلوب.**__\n\n' +
+            '__**2 - نتمنى لكم التوفيق والامتنان الكامل.**__\n\n' +
             '__**ConTroL For TickeT on STRP**__'
           );
       }
@@ -562,7 +596,7 @@ client.on(Events.InteractionCreate, async interaction => {
       return;
     }
 
-// التحقق من أن التفاعل داخل تذكرة
+    // التحقق من أن التفاعل داخل تذكرة
     if (
       interaction.customId?.startsWith('support_') &&
       !isManagedTicket(interaction.channel)
@@ -574,7 +608,10 @@ client.on(Events.InteractionCreate, async interaction => {
       return;
     }
 
-    // استلام التذكرة
+    // =====================================
+    // استلام التذكرة - قسم واحد فقط
+    // =====================================
+
     if (
       interaction.isButton() &&
       interaction.customId === 'support_claim'
@@ -585,7 +622,9 @@ client.on(Events.InteractionCreate, async interaction => {
         await interaction.reply({
           content: data.type === 'management'
             ? 'هذا الزر مخصص لرتبة الإدارة العليا.'
-            : 'هذا الزر مخصص لطاقم الدعم.',
+            : data.type === 'add_item'
+              ? 'هذا الزر مخصص لرتبة الأغراض.'
+              : 'هذا الزر مخصص لطاقم الدعم.',
           ephemeral: true
         });
         return;
@@ -606,46 +645,13 @@ client.on(Events.InteractionCreate, async interaction => {
         components: openTicketButtons(true)
       });
 
-
-    // استلام التذكرة
-    if (
-      interaction.isButton() &&
-      interaction.customId === 'support_claim'
-    ) {
-      const data = getTicketData(interaction.channel);
-
-      if (!(await isTicketStaff(interaction, data))) {
-        await interaction.reply({
-          content: data.type === 'management'
-            ? 'هذا الزر مخصص لرتبة الإدارة العليا.'
-            : 'هذا الزر مخصص لطاقم الدعم.',
-          ephemeral: true
-        });
-        return;
-      }
-
-      if (data.status !== 'open' || data.claimer !== '0') {
-        await interaction.reply({
-          content: 'التذكرة مغلقة أو مستلمة بالفعل.',
-          ephemeral: true
-        });
-        return;
-      }
-
-      data.claimer = interaction.user.id;
-      await interaction.channel.setTopic(makeTicketTopic(data));
-
-      await interaction.update({
-        components: openTicketButtons(true)
-      });
-
-      // بانل استلام التذكرة
+      // بانل استلام التذكرة - نفس النص مع عريض وتحته خط
       const claimEmbed = new EmbedBuilder()
         .setColor('#D60000')
         .setDescription(
-          `عزيزي العضو لقد تم إستلام تذكرتك من قبل الاداري ${interaction.user} يرجى الالتزام بالقواعد وإحترام اداري طاقم ساوث.\n\n` +
-          '- طاقم ساوث يتمنى لك كامل التوفيق\n' +
-          'المهني والتقني.'
+          `__**عزيزي العضو لقد تم إستلام تذكرتك من قبل الاداري ${interaction.user} يرجى الالتزام بالقواعد وإحترام اداري طاقم ساوث.**__\n\n` +
+          '__**- طاقم ساوث يتمنى لك كامل التوفيق**__\n' +
+          '__**المهني والتقني.**__'
         )
         .setFooter({ text: '© SOUTH TOWN | 2026' });
 
@@ -656,7 +662,10 @@ client.on(Events.InteractionCreate, async interaction => {
       return;
     }
 
-    // ترك التذكرة
+    // =====================================
+    // ترك التذكرة - قسم واحد فقط
+    // =====================================
+
     if (
       interaction.isButton() &&
       interaction.customId === 'support_unclaim'
@@ -686,13 +695,13 @@ client.on(Events.InteractionCreate, async interaction => {
         components: openTicketButtons(false)
       });
 
-      // بانل ترك التذكرة
+      // بانل ترك التذكرة - نفس النص مع عريض وتحته خط
       const unclaimEmbed = new EmbedBuilder()
         .setColor('#D60000')
         .setDescription(
-          `تم ترك التذكرة من قبل الاداري ${interaction.user}\n\n` +
-          'عزيزي العضو انتظر حتى يأتي احد اعضاء طاقم الادارة ليستكمل في خدمتك.\n\n' +
-          'مع تحيات ادارة ساوث.'
+          `__**تم ترك التذكرة من قبل الاداري ${interaction.user}**__\n\n` +
+          '__**عزيزي العضو انتظر حتى يأتي احد اعضاء طاقم الادارة ليستكمل في خدمتك.**__\n\n' +
+          '__**مع تحيات ادارة ساوث.**__'
         )
         .setFooter({ text: '© SOUTH TOWN | 2026' });
 
@@ -707,9 +716,7 @@ client.on(Events.InteractionCreate, async interaction => {
 
       return;
     }
-
-
-    // إغلاق التذكرة
+        // إغلاق التذكرة
     if (
       interaction.isButton() &&
       interaction.customId === 'support_close'
@@ -720,7 +727,9 @@ client.on(Events.InteractionCreate, async interaction => {
         await interaction.reply({
           content: data.type === 'management'
             ? 'إغلاق تذكرة الإدارة العليا مخصص لرتبة الإدارة العليا.'
-            : 'إغلاق التذكرة مخصص لطاقم الدعم.',
+            : data.type === 'add_item'
+              ? 'إغلاق تذكرة الأغراض مخصص لرتبة الأغراض.'
+              : 'إغلاق التذكرة مخصص لطاقم الدعم.',
           ephemeral: true
         });
         return;
@@ -748,7 +757,7 @@ client.on(Events.InteractionCreate, async interaction => {
         return;
       }
 
-      // إغلاق باقي أنواع التذاكر بالطريقة المعتادة
+      // إغلاق باقي أنواع التذاكر ونقلها للمراجعة
       data.status = 'closed';
       const config = TICKET_TYPES[data.type];
 
@@ -898,7 +907,7 @@ client.on(Events.InteractionCreate, async interaction => {
       return;
     }
 
-// قائمة التحكم
+    // قائمة التحكم
     if (
       interaction.isStringSelectMenu() &&
       interaction.customId === 'support_control'
@@ -909,7 +918,9 @@ client.on(Events.InteractionCreate, async interaction => {
         await interaction.reply({
           content: data.type === 'management'
             ? 'هذه القائمة مخصصة لرتبة الإدارة العليا فقط.'
-            : 'هذه القائمة مخصصة لرتبة الدعم فقط.',
+            : data.type === 'add_item'
+              ? 'هذه القائمة مخصصة لرتبة الأغراض فقط.'
+              : 'هذه القائمة مخصصة لرتبة الدعم فقط.',
           ephemeral: true
         });
         return;
@@ -980,8 +991,7 @@ client.on(Events.InteractionCreate, async interaction => {
         return;
       }
     }
-
-    // إضافة عضو للتذكرة
+        // إضافة عضو للتذكرة
     if (
       interaction.isUserSelectMenu() &&
       interaction.customId === 'support_add_member'
@@ -992,7 +1002,9 @@ client.on(Events.InteractionCreate, async interaction => {
         await interaction.reply({
           content: data.type === 'management'
             ? 'إضافة الأعضاء مخصصة لرتبة الإدارة العليا فقط.'
-            : 'إضافة الأعضاء مخصصة لرتبة الدعم فقط.',
+            : data.type === 'add_item'
+              ? 'إضافة الأعضاء مخصصة لرتبة الأغراض فقط.'
+              : 'إضافة الأعضاء مخصصة لرتبة الدعم فقط.',
           ephemeral: true
         });
         return;
@@ -1038,7 +1050,9 @@ client.on(Events.InteractionCreate, async interaction => {
         await interaction.reply({
           content: data.type === 'management'
             ? 'تغيير اسم التذكرة مخصص لرتبة الإدارة العليا فقط.'
-            : 'تغيير اسم التذكرة مخصص لرتبة الدعم فقط.',
+            : data.type === 'add_item'
+              ? 'تغيير اسم التذكرة مخصص لرتبة الأغراض فقط.'
+              : 'تغيير اسم التذكرة مخصص لرتبة الدعم فقط.',
           ephemeral: true
         });
         return;
