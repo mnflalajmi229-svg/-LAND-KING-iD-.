@@ -51,8 +51,9 @@ const MANAGEMENT_CATEGORY_ID = '1581730554385137755';
 const ITEM_ROLE_ID = '1582842968690393280';
 const ITEM_CATEGORY_ID = '1583058624463511562';
 
-const PANEL_IMAGE = './south-town.webp';
-const PANEL_IMAGE_NAME = 'south-town.webp';
+// الصورة الصحيحة
+const PANEL_IMAGE_NAME = 'B8A84AB1-3F85-4FA5-B4C7-47486F720646.png';
+const PANEL_IMAGE = path.join(__dirname, PANEL_IMAGE_NAME);
 const PANEL_IMAGE_URL = `attachment://${PANEL_IMAGE_NAME}`;
 
 const DATA_DIR = process.env.TICKET_DATA_DIR || __dirname;
@@ -249,7 +250,6 @@ function openTicketButtons(claimed = false) {
 client.once(Events.ClientReady, () => {
   console.log(`SOUTH TOWN BOT جاهز: ${client.user.tag}`);
 });
-
 // =====================================
 // أوامر الرسائل
 // =====================================
@@ -358,6 +358,7 @@ client.on(Events.MessageCreate, async message => {
     await message.reply('حدث خطأ أثناء تنفيذ الأمر.');
   }
 });
+
 // =====================================
 // التفاعلات
 // =====================================
@@ -537,8 +538,7 @@ client.on(Events.InteractionCreate, async interaction => {
           }
         ]
       });
-
-      // تجهيز بانل التذكرة
+            // تجهيز بانل التذكرة
       let ticketEmbed;
 
       if (selected === 'complaint') {
@@ -764,7 +764,7 @@ client.on(Events.InteractionCreate, async interaction => {
         return;
       }
 
-      // حذف الإدارة العليا وإضافة عنصر مباشرة
+      // حذف الإدارة العليا وتذكرة الأغراض مباشرة
       if (
         data.type === 'management' ||
         data.type === 'add_item'
@@ -1038,7 +1038,8 @@ client.on(Events.InteractionCreate, async interaction => {
         return;
       }
     }
-        // =====================================
+
+    // =====================================
     // إضافة عضو للتذكرة
     // =====================================
 
