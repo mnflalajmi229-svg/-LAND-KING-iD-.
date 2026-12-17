@@ -51,6 +51,9 @@ const MANAGEMENT_CATEGORY_ID = '1581730554385137755';
 const ITEM_ROLE_ID = '1582842968690393280';
 const ITEM_CATEGORY_ID = '1583058624463511562';
 
+const STORE_ROLE_ID = '1580861400040087612';
+const STORE_CATEGORY_ID = '1583237619821580428';
+
 // الصورة الصحيحة
 const PANEL_IMAGE_NAME = 'B8A84AB1-3F85-4FA5-B4C7-47486F720646.png';
 const PANEL_IMAGE = path.join(__dirname, PANEL_IMAGE_NAME);
@@ -129,6 +132,12 @@ const TICKET_TYPES = {
     prefix: 'add-item',
     openCategory: ITEM_CATEGORY_ID,
     reviewCategory: null
+  },
+
+  store: {
+    prefix: 'store',
+    openCategory: STORE_CATEGORY_ID,
+    reviewCategory: null
   }
 };
 
@@ -144,7 +153,7 @@ function getTicketData(channel) {
   const topic = channel.topic || '';
 
   return {
-    type: topic.match(/type:(support|complaint|management|add_item)/)?.[1] || 'support',
+    type: topic.match(/type:(support|complaint|management|add_item|store)/)?.[1] || 'support',
     owner: topic.match(/owner:(\d+)/)?.[1],
     claimer: topic.match(/claimer:(\d+)/)?.[1] || '0',
     status: topic.match(/status:(open|closed)/)?.[1] || 'open',
@@ -160,7 +169,7 @@ function isManagedTicket(channel) {
   return Boolean(
     channel &&
     channel.type === ChannelType.GuildText &&
-    /type:(support|complaint|management|add_item)/.test(channel.topic || '')
+    /type:(support|complaint|management|add_item|store)/.test(channel.topic || '')
   );
 }
 
@@ -179,6 +188,11 @@ async function isItemStaff(interaction) {
   return member.roles.cache.has(ITEM_ROLE_ID);
 }
 
+async function isStoreStaff(interaction) {
+  const member = await getMember(interaction);
+  return member.roles.cache.has(STORE_ROLE_ID);
+}
+
 async function isTicketStaff(interaction, data) {
   if (data.type === 'management') {
     return await isReviewStaff(interaction);
@@ -186,6 +200,10 @@ async function isTicketStaff(interaction, data) {
 
   if (data.type === 'add_item') {
     return await isItemStaff(interaction);
+  }
+
+  if (data.type === 'store') {
+    return await isStoreStaff(interaction);
   }
 
   return await isSupportStaff(interaction);
@@ -250,6 +268,7 @@ function openTicketButtons(claimed = false) {
 client.once(Events.ClientReady, () => {
   console.log(`SOUTH TOWN BOT جاهز: ${client.user.tag}`);
 });
+
 // =====================================
 // أوامر الرسائل
 // =====================================
@@ -358,7 +377,6 @@ client.on(Events.MessageCreate, async message => {
     await message.reply('حدث خطأ أثناء تنفيذ الأمر.');
   }
 });
-
 // =====================================
 // التفاعلات
 // =====================================
@@ -486,6 +504,8 @@ client.on(Events.InteractionCreate, async interaction => {
         staffRoleToMention = REVIEW_ROLE_ID;
       } else if (selected === 'add_item') {
         staffRoleToMention = ITEM_ROLE_ID;
+      } else if (selected === 'store') {
+        staffRoleToMention = STORE_ROLE_ID;
       } else {
         staffRoleToMention = SUPPORT_ROLE_ID;
       }
@@ -538,7 +558,8 @@ client.on(Events.InteractionCreate, async interaction => {
           }
         ]
       });
-            // تجهيز بانل التذكرة
+
+      // تجهيز بانل التذكرة
       let ticketEmbed;
 
       if (selected === 'complaint') {
@@ -576,6 +597,18 @@ client.on(Events.InteractionCreate, async interaction => {
             '__**يُرجى عزيزي العضو كتابة إسم الغرض والمشكلة الي صارت معك بالتفصيل مع إرسال الدليل إن وجد .**__\n\n' +
             '__**نتمنى لكُم التوفيق والامتنان الكامِل.**__\n\n' +
             '__**ConTroL For TickeT on STRP**__'
+          )
+          .setImage(PANEL_IMAGE_URL)
+          .setFooter({ text: '© SOUTH TOWN | 2026' });
+
+      } else if (selected === 'store') {
+        ticketEmbed = new EmbedBuilder()
+          .setColor('#D60000')
+          .setTitle('__**SOUTH TOWN | Store**__')
+          .setDescription(
+            '__**مرحبا بك داخل تذكرة المتجر لدى ساوث تاون.**__\n\n' +
+            '__**- يُرجى عزيزي العضو كتابة موضوعك بالكامل سواء شراء عُضوية أو إستفسار عَن الدفع الخارجي.**__\n\n' +
+            '__**- نتمنى لكُم التوفيق والامتنان الكامِل.**__'
           )
           .setImage(PANEL_IMAGE_URL)
           .setFooter({ text: '© SOUTH TOWN | 2026' });
@@ -640,7 +673,9 @@ client.on(Events.InteractionCreate, async interaction => {
             ? 'هذا الزر مخصص لرتبة الإدارة العليا.'
             : data.type === 'add_item'
               ? 'هذا الزر مخصص لرتبة الأغراض.'
-              : 'هذا الزر مخصص لطاقم الدعم.',
+              : data.type === 'store'
+                ? 'هذا الزر مخصص لرتبة المتجر.'
+                : 'هذا الزر مخصص لطاقم الدعم.',
           ephemeral: true
         });
         return;
@@ -734,7 +769,8 @@ client.on(Events.InteractionCreate, async interaction => {
 
       return;
     }
-        // =====================================
+
+    // =====================================
     // إغلاق التذكرة
     // =====================================
 
@@ -750,7 +786,9 @@ client.on(Events.InteractionCreate, async interaction => {
             ? 'إغلاق تذكرة الإدارة العليا مخصص لرتبة الإدارة العليا.'
             : data.type === 'add_item'
               ? 'إغلاق تذكرة الأغراض مخصص لرتبة الأغراض.'
-              : 'إغلاق التذكرة مخصص لطاقم الدعم.',
+              : data.type === 'store'
+                ? 'إغلاق تذكرة المتجر مخصص لرتبة المتجر.'
+                : 'إغلاق التذكرة مخصص لطاقم الدعم.',
           ephemeral: true
         });
         return;
@@ -764,22 +802,27 @@ client.on(Events.InteractionCreate, async interaction => {
         return;
       }
 
-      // حذف الإدارة العليا وتذكرة الأغراض مباشرة
+      // حذف الإدارة العليا والأغراض والمتجر مباشرة
       if (
         data.type === 'management' ||
-        data.type === 'add_item'
+        data.type === 'add_item' ||
+        data.type === 'store'
       ) {
         await interaction.reply({
-          content: data.type === 'add_item'
-            ? 'تم إغلاق تذكرة الأغراض وحذفها مباشرة.'
-            : 'تم إغلاق تذكرة الإدارة العليا وحذفها.',
+          content: data.type === 'store'
+            ? 'تم إغلاق تذكرة المتجر وحذفها مباشرة.'
+            : data.type === 'add_item'
+              ? 'تم إغلاق تذكرة الأغراض وحذفها مباشرة.'
+              : 'تم إغلاق تذكرة الإدارة العليا وحذفها.',
           ephemeral: true
         });
 
         await interaction.channel.delete(
-          data.type === 'add_item'
-            ? 'إغلاق تذكرة الأغراض'
-            : 'إغلاق تذكرة الإدارة العليا'
+          data.type === 'store'
+            ? 'إغلاق تذكرة المتجر'
+            : data.type === 'add_item'
+              ? 'إغلاق تذكرة الأغراض'
+              : 'إغلاق تذكرة الإدارة العليا'
         );
 
         return;
@@ -967,7 +1010,9 @@ client.on(Events.InteractionCreate, async interaction => {
             ? 'هذه القائمة مخصصة لرتبة الإدارة العليا فقط.'
             : data.type === 'add_item'
               ? 'هذه القائمة مخصصة لرتبة الأغراض فقط.'
-              : 'هذه القائمة مخصصة لرتبة الدعم فقط.',
+              : data.type === 'store'
+                ? 'هذه القائمة مخصصة لرتبة المتجر فقط.'
+                : 'هذه القائمة مخصصة لرتبة الدعم فقط.',
           ephemeral: true
         });
         return;
@@ -1055,7 +1100,9 @@ client.on(Events.InteractionCreate, async interaction => {
             ? 'إضافة الأعضاء مخصصة لرتبة الإدارة العليا فقط.'
             : data.type === 'add_item'
               ? 'إضافة الأعضاء مخصصة لرتبة الأغراض فقط.'
-              : 'إضافة الأعضاء مخصصة لرتبة الدعم فقط.',
+              : data.type === 'store'
+                ? 'إضافة الأعضاء مخصصة لرتبة المتجر فقط.'
+                : 'إضافة الأعضاء مخصصة لرتبة الدعم فقط.',
           ephemeral: true
         });
         return;
@@ -1115,7 +1162,9 @@ client.on(Events.InteractionCreate, async interaction => {
             ? 'تغيير اسم التذكرة مخصص لرتبة الإدارة العليا فقط.'
             : data.type === 'add_item'
               ? 'تغيير اسم التذكرة مخصص لرتبة الأغراض فقط.'
-              : 'تغيير اسم التذكرة مخصص لرتبة الدعم فقط.',
+              : data.type === 'store'
+                ? 'تغيير اسم التذكرة مخصص لرتبة المتجر فقط.'
+                : 'تغيير اسم التذكرة مخصص لرتبة الدعم فقط.',
           ephemeral: true
         });
         return;
