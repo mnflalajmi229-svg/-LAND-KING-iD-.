@@ -38,6 +38,8 @@ const REMOVE_ROLE_ID = '1580578646731522068';
 const ADD_ROLE_ID = '1580601949332705481';
 
 const SUPPORT_ROLE_ID = '1580845777180430406';
+const ADMIN_COMMAND_ROLE_ID = '1580845777180430406';
+
 const SUPPORT_CATEGORY_ID = '1580858218869952542';
 const SUPPORT_REVIEW_CATEGORY_ID = '1580858590862909441';
 
@@ -228,12 +230,10 @@ async function isTicketStaff(interaction, data) {
   }
 
   if (data.type === 'founder') {
-    // قبل التحويل: الفاوندرية
     if (interaction.channel.parentId === FOUNDER_CATEGORY_ID) {
       return member.roles.cache.has(FOUNDER_ROLE_ID);
     }
 
-    // بعد التحويل: المسؤولون
     if (
       interaction.channel.parentId ===
       FOUNDER_MANAGEMENT_CATEGORY_ID
@@ -347,14 +347,149 @@ client.once(Events.ClientReady, () => {
 });
 
 // =====================================
+// الرتبة التلقائية عند دخول العضو
+// =====================================
+
+client.on(Events.GuildMemberAdd, async member => {
+  try {
+    await member.roles.add(REMOVE_ROLE_ID);
+    console.log(`تم إعطاء الرتبة التلقائية للعضو: ${member.user.tag}`);
+  } catch (error) {
+    console.error('خطأ إعطاء الرتبة التلقائية:', error);
+  }
+});
+
+// =====================================
 // أوامر الرسائل
 // =====================================
 
 client.on(Events.MessageCreate, async message => {
-  if (message.author.bot) return;
+  if (message.author.bot || !message.guild) return;
 
   try {
+
+    // =====================================
+    // التحقق من صلاحية أوامر الإدارة
+    // =====================================
+
+    const hasAdminCommandRole =
+      message.member?.roles.cache.has(ADMIN_COMMAND_ROLE_ID);
+
+    // =====================================
+    // أمر إعطاء رتبة
+    // الاستخدام: ر @العضو اسم الرتبة
+    // =====================================
+
+    if (/^ر\s/.test(message.content)) {
+      if (!hasAdminCommandRole) {
+        await message.reply('ما عندك صلاحية استخدام هذا الأمر.');
+        return;
+      }
+
+      const targetMember = message.mentions.members.first();
+
+      if (!targetMember) {
+        await message.reply(
+          'يرجى منشن العضو.\nمثال: `ر @العضو اسم الرتبة`'
+        );
+        return;
+      }
+
+      const roleName = message.content
+        .replace(/^ر\s*/, '')
+        .replace(/<@!?(\d+)>/, '')
+        .trim();
+
+      if (!roleName) {
+        await message.reply('يرجى كتابة اسم الرتبة بعد منشن العضو.');
+        return;
+      }
+
+      const role = message.guild.roles.cache.find(
+        r => r.name.toLowerCase() === roleName.toLowerCase()
+      );
+
+      if (!role) {
+        await message.reply(`لم أجد رتبة باسم **${roleName}**.`);
+        return;
+      }
+
+      const botMember = message.guild.members.me;
+
+      if (
+        role.managed ||
+        role.position >= botMember.roles.highest.position
+      ) {
+        await message.reply(
+          'لا أستطيع إعطاء هذه الرتبة بسبب ترتيب الرتب أو لأنها رتبة مُدارة.'
+        );
+        return;
+      }
+
+      if (targetMember.roles.cache.has(role.id)) {
+        await message.reply(
+          `${targetMember} لديه رتبة **${role.name}** بالفعل.`
+        );
+        return;
+      }
+
+      await targetMember.roles.add(role);
+
+      await message.reply(
+        `تم إعطاء رتبة **${role.name}** إلى ${targetMember} بنجاح.`
+      );
+
+      return;
+    }
+
+    // =====================================
+    // أمر تغيير اسم العضو
+    // الاستخدام: اسم @العضو الاسم الجديد
+    // =====================================
+
+    if (/^اسم\s/.test(message.content)) {
+      if (!hasAdminCommandRole) {
+        await message.reply('ما عندك صلاحية استخدام هذا الأمر.');
+        return;
+      }
+
+      const targetMember = message.mentions.members.first();
+
+      if (!targetMember) {
+        await message.reply(
+          'يرجى منشن العضو.\nمثال: `اسم @العضو الاسم الجديد`'
+        );
+        return;
+      }
+
+      const newNickname = message.content
+        .replace(/^اسم\s*/, '')
+        .replace(/<@!?(\d+)>/, '')
+        .trim();
+
+      if (!newNickname) {
+        await message.reply('يرجى كتابة الاسم الجديد بعد منشن العضو.');
+        return;
+      }
+
+      if (newNickname.length > 32) {
+        await message.reply('الاسم الجديد يجب ألا يتجاوز 32 حرفًا.');
+        return;
+      }
+
+      await targetMember.setNickname(newNickname);
+
+      await message.reply(
+        `تم تغيير اسم ${targetMember} إلى **${newNickname}** بنجاح.`
+      );
+
+      return;
+    }
+
+    // =====================================
     // لوحة التفعيل
+    // =====================================
+
     if (message.content === '-لوحة-التفعيل') {
       const embed = new EmbedBuilder()
         .setColor('#D60000')
@@ -381,7 +516,10 @@ client.on(Events.MessageCreate, async message => {
       return;
     }
 
+    // =====================================
     // لوحة التكتات الرئيسية
+    // =====================================
+
     if (message.content === '-لوحة-التكتات') {
       const embed = new EmbedBuilder()
         .setColor('#D60000')
@@ -449,7 +587,10 @@ client.on(Events.MessageCreate, async message => {
       return;
     }
 
+    // =====================================
     // لوحة طلبات الفاوندرية
+    // =====================================
+
     if (message.content === '-لوحة-الفاوندرية') {
       const embed = new EmbedBuilder()
         .setColor('#D60000')
@@ -489,7 +630,7 @@ client.on(Events.MessageCreate, async message => {
 });
 
 // =====================================
-// التفاعلات - الجزء الثاني يبدأ هنا
+// التفاعلات
 // =====================================
 
 client.on(Events.InteractionCreate, async interaction => {
@@ -1055,14 +1196,11 @@ client.on(Events.InteractionCreate, async interaction => {
 
       await interaction.deferUpdate();
 
-      // نقل التذكرة إلى كاتقوري المسؤولين
       await interaction.channel.setParent(
         FOUNDER_MANAGEMENT_CATEGORY_ID,
         { lockPermissions: false }
       );
 
-      // استبدال الصلاحيات بالكامل:
-      // العضو + المسؤولون + البوت فقط
       await interaction.channel.permissionOverwrites.set([
         {
           id: interaction.guild.id,
@@ -1097,7 +1235,6 @@ client.on(Events.InteractionCreate, async interaction => {
         }
       ]);
 
-      // إزالة زر التحويل بعد نجاح العملية
       await interaction.message.edit({
         components: founderTicketButtons(
           data.claimer !== '0',
