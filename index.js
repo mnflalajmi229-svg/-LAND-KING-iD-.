@@ -1,4 +1,5 @@
 
+
 require('dotenv').config();
 
 const fs = require('node:fs/promises');
@@ -40,6 +41,10 @@ const ADD_ROLE_ID = '1580601949332705481';
 const SUPPORT_ROLE_ID = '1580845777180430406';
 const ADMIN_COMMAND_ROLE_ID = '1580845777180430406';
 
+// رومات الأوامر
+const ROLE_COMMAND_CHANNEL_ID = '1583555101577052310';
+const NICKNAME_COMMAND_CHANNEL_ID = '1583555972469624974';
+
 const SUPPORT_CATEGORY_ID = '1580858218869952542';
 const SUPPORT_REVIEW_CATEGORY_ID = '1580858590862909441';
 
@@ -64,7 +69,7 @@ const FOUNDER_CATEGORY_ID = '1583433574957191199';
 const FOUNDER_MANAGEMENT_ROLE_ID = '1580861400040087612';
 const FOUNDER_MANAGEMENT_CATEGORY_ID = '1583433271553818714';
 
-// الصورة
+// الصورة الخاصة بالبانلات الأخرى
 const PANEL_IMAGE_NAME = 'B8A84AB1-3F85-4FA5-B4C7-47486F720646.png';
 const PANEL_IMAGE = path.join(__dirname, PANEL_IMAGE_NAME);
 const PANEL_IMAGE_URL = `attachment://${PANEL_IMAGE_NAME}`;
@@ -376,11 +381,16 @@ client.on(Events.MessageCreate, async message => {
       message.member?.roles.cache.has(ADMIN_COMMAND_ROLE_ID);
 
     // =====================================
-    // أمر إعطاء رتبة
+    // أمر إعطاء / إزالة رتبة
     // الاستخدام: ر @العضو اسم الرتبة
+    // يعمل فقط في الروم المحدد
     // =====================================
 
     if (/^ر\s/.test(message.content)) {
+
+      // تجاهل الأمر تماماً خارج الروم المخصص
+      if (message.channelId !== ROLE_COMMAND_CHANNEL_ID) return;
+
       if (!hasAdminCommandRole) {
         await message.reply('ما عندك صلاحية استخدام هذا الأمر.');
         return;
@@ -426,18 +436,37 @@ client.on(Events.MessageCreate, async message => {
         return;
       }
 
+      // إذا كان العضو يملك الرتبة، تتم إزالتها
       if (targetMember.roles.cache.has(role.id)) {
-        await message.reply(
-          `${targetMember} لديه رتبة **${role.name}** بالفعل.`
-        );
+        await targetMember.roles.remove(role);
+
+        const removeEmbed = new EmbedBuilder()
+          .setColor('#D60000')
+          .setDescription(
+            `__**تم إزالة (${role.name}) من ${targetMember} بنجاح.**__\n\n` +
+            '__**مع أطيب التمنيات بالنجاح والسداد.**__'
+          );
+
+        await message.channel.send({
+          embeds: [removeEmbed]
+        });
+
         return;
       }
 
+      // إذا كان لا يملك الرتبة، تتم إضافتها
       await targetMember.roles.add(role);
 
-      await message.reply(
-        `تم إعطاء رتبة **${role.name}** إلى ${targetMember} بنجاح.`
-      );
+      const addEmbed = new EmbedBuilder()
+        .setColor('#D60000')
+        .setDescription(
+          `__**تم إعطاء (${role.name}) إلى ${targetMember} بنجاح.**__\n\n` +
+          '__**مع أطيب التمنيات بالنجاح والسداد.**__'
+        );
+
+      await message.channel.send({
+        embeds: [addEmbed]
+      });
 
       return;
     }
@@ -445,9 +474,14 @@ client.on(Events.MessageCreate, async message => {
     // =====================================
     // أمر تغيير اسم العضو
     // الاستخدام: اسم @العضو الاسم الجديد
+    // يعمل فقط في الروم المحدد
     // =====================================
 
     if (/^اسم\s/.test(message.content)) {
+
+      // تجاهل الأمر تماماً خارج الروم المخصص
+      if (message.channelId !== NICKNAME_COMMAND_CHANNEL_ID) return;
+
       if (!hasAdminCommandRole) {
         await message.reply('ما عندك صلاحية استخدام هذا الأمر.');
         return;
