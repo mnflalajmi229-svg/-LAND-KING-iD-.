@@ -1,3 +1,4 @@
+
 require('dotenv').config();
 
 const fs = require('node:fs/promises');
@@ -54,7 +55,14 @@ const ITEM_CATEGORY_ID = '1583058624463511562';
 const STORE_ROLE_ID = '1580861400040087612';
 const STORE_CATEGORY_ID = '1583237619821580428';
 
-// الصورة الصحيحة
+// إعدادات الفاوندرية
+const FOUNDER_ROLE_ID = '1580861654076362854';
+const FOUNDER_CATEGORY_ID = '1583433574957191199';
+
+const FOUNDER_MANAGEMENT_ROLE_ID = '1580861400040087612';
+const FOUNDER_MANAGEMENT_CATEGORY_ID = '1583433271553818714';
+
+// الصورة
 const PANEL_IMAGE_NAME = 'B8A84AB1-3F85-4FA5-B4C7-47486F720646.png';
 const PANEL_IMAGE = path.join(__dirname, PANEL_IMAGE_NAME);
 const PANEL_IMAGE_URL = `attachment://${PANEL_IMAGE_NAME}`;
@@ -138,6 +146,12 @@ const TICKET_TYPES = {
     prefix: 'store',
     openCategory: STORE_CATEGORY_ID,
     reviewCategory: null
+  },
+
+  founder: {
+    prefix: 'founder',
+    openCategory: FOUNDER_CATEGORY_ID,
+    reviewCategory: null
   }
 };
 
@@ -153,7 +167,10 @@ function getTicketData(channel) {
   const topic = channel.topic || '';
 
   return {
-    type: topic.match(/type:(support|complaint|management|add_item|store)/)?.[1] || 'support',
+    type: topic.match(
+      /type:(support|complaint|management|add_item|store|founder)/
+    )?.[1] || 'support',
+
     owner: topic.match(/owner:(\d+)/)?.[1],
     claimer: topic.match(/claimer:(\d+)/)?.[1] || '0',
     status: topic.match(/status:(open|closed)/)?.[1] || 'open',
@@ -169,7 +186,9 @@ function isManagedTicket(channel) {
   return Boolean(
     channel &&
     channel.type === ChannelType.GuildText &&
-    /type:(support|complaint|management|add_item|store)/.test(channel.topic || '')
+    /type:(support|complaint|management|add_item|store|founder)/.test(
+      channel.topic || ''
+    )
   );
 }
 
@@ -194,19 +213,38 @@ async function isStoreStaff(interaction) {
 }
 
 async function isTicketStaff(interaction, data) {
+  const member = await getMember(interaction);
+
   if (data.type === 'management') {
-    return await isReviewStaff(interaction);
+    return member.roles.cache.has(REVIEW_ROLE_ID);
   }
 
   if (data.type === 'add_item') {
-    return await isItemStaff(interaction);
+    return member.roles.cache.has(ITEM_ROLE_ID);
   }
 
   if (data.type === 'store') {
-    return await isStoreStaff(interaction);
+    return member.roles.cache.has(STORE_ROLE_ID);
   }
 
-  return await isSupportStaff(interaction);
+  if (data.type === 'founder') {
+    // قبل التحويل: الفاوندرية
+    if (interaction.channel.parentId === FOUNDER_CATEGORY_ID) {
+      return member.roles.cache.has(FOUNDER_ROLE_ID);
+    }
+
+    // بعد التحويل: المسؤولون
+    if (
+      interaction.channel.parentId ===
+      FOUNDER_MANAGEMENT_CATEGORY_ID
+    ) {
+      return member.roles.cache.has(FOUNDER_MANAGEMENT_ROLE_ID);
+    }
+
+    return false;
+  }
+
+  return member.roles.cache.has(SUPPORT_ROLE_ID);
 }
 
 // =====================================
@@ -259,6 +297,45 @@ function openTicketButtons(claimed = false) {
   );
 
   return [row, ticketControlMenu()];
+}
+
+// أزرار تذكرة الفاوندرية
+function founderTicketButtons(claimed = false, showTransfer = true) {
+  const mainRow = new ActionRowBuilder().addComponents(
+    new ButtonBuilder()
+      .setCustomId('support_claim')
+      .setLabel('استلام التكت')
+      .setStyle(ButtonStyle.Success)
+      .setDisabled(claimed),
+
+    new ButtonBuilder()
+      .setCustomId('support_unclaim')
+      .setLabel('ترك التكت')
+      .setStyle(ButtonStyle.Secondary)
+      .setDisabled(!claimed),
+
+    new ButtonBuilder()
+      .setCustomId('founder_delete')
+      .setLabel('حذف التكت')
+      .setStyle(ButtonStyle.Danger)
+      .setEmoji('🗑️')
+  );
+
+  const rows = [mainRow];
+
+  if (showTransfer) {
+    rows.push(
+      new ActionRowBuilder().addComponents(
+        new ButtonBuilder()
+          .setCustomId('founder_transfer')
+          .setLabel('تحويل التكت إلى المسؤولين')
+          .setStyle(ButtonStyle.Primary)
+          .setEmoji('📨')
+      )
+    );
+  }
+
+  return rows;
 }
 
 // =====================================
@@ -372,19 +449,56 @@ client.on(Events.MessageCreate, async message => {
       return;
     }
 
+    // لوحة طلبات الفاوندرية
+    if (message.content === '-لوحة-الفاوندرية') {
+      const embed = new EmbedBuilder()
+        .setColor('#D60000')
+        .setDescription(
+          '__**مرحبا بك داخل تذاكر طلب الفاوندرية لدى ساوث .**__\n\n' +
+          '__**- يُرجى عزيزي العضو كتابة طلبك بالتفصيل وإنتظار الرد ، وفي حال الحاجة يتم تحويل التذكرة للمؤسسين.**__\n\n' +
+          '__**٢- نتمنى لكُم التوفيق والامتنان الكامِل.**__'
+        )
+        .setImage(PANEL_IMAGE_URL)
+        .setFooter({ text: '© SOUTH TOWN | 2026' });
+
+      const menu = new StringSelectMenuBuilder()
+        .setCustomId('founder_ticket_menu')
+        .setPlaceholder('اختر طلب الفاوندرية')
+        .addOptions({
+          label: 'طلب فوندرية',
+          description: 'لفتح التذكرة يرجى الضغط هنا',
+          value: 'founder',
+          emoji: '👑'
+        });
+
+      await message.channel.send({
+        embeds: [embed],
+        components: [
+          new ActionRowBuilder().addComponents(menu)
+        ],
+        files: [PANEL_IMAGE]
+      });
+
+      return;
+    }
+
   } catch (error) {
     console.error('خطأ في أمر الرسالة:', error);
-    await message.reply('حدث خطأ أثناء تنفيذ الأمر.');
+    await message.reply('حدث خطأ أثناء تنفيذ الأمر.').catch(() => {});
   }
 });
+
 // =====================================
-// التفاعلات
+// التفاعلات - الجزء الثاني يبدأ هنا
 // =====================================
 
 client.on(Events.InteractionCreate, async interaction => {
   try {
 
+    // =====================================
     // زر التفعيل
+    // =====================================
+
     if (
       interaction.isButton() &&
       interaction.customId === 'activate_member'
@@ -408,7 +522,10 @@ client.on(Events.InteractionCreate, async interaction => {
       return;
     }
 
+    // =====================================
     // نموذج التفعيل
+    // =====================================
+
     if (
       interaction.isModalSubmit() &&
       interaction.customId === 'activation_form'
@@ -451,7 +568,124 @@ client.on(Events.InteractionCreate, async interaction => {
       return;
     }
 
-    // اختيار نوع التذكرة
+    // =====================================
+    // فتح تذكرة الفاوندرية
+    // =====================================
+
+    if (
+      interaction.isStringSelectMenu() &&
+      interaction.customId === 'founder_ticket_menu'
+    ) {
+      await interaction.deferReply({ ephemeral: true });
+
+      const guild = interaction.guild;
+      const config = TICKET_TYPES.founder;
+      const allChannels = await guild.channels.fetch();
+
+      const existingTicket = allChannels.find(channel => {
+        if (!channel || !isManagedTicket(channel)) return false;
+
+        const data = getTicketData(channel);
+
+        return (
+          data.type === 'founder' &&
+          data.owner === interaction.user.id &&
+          data.status === 'open'
+        );
+      });
+
+      if (existingTicket) {
+        await interaction.editReply({
+          content: `عندك تذكرة فاوندرية مفتوحة بالفعل: ${existingTicket}`
+        });
+        return;
+      }
+
+      const ticketNumber = await getNextTicketNumber(
+        config.prefix,
+        allChannels
+      );
+
+      const ticketChannel = await guild.channels.create({
+        name: `${config.prefix}-${ticketNumber}`,
+        type: ChannelType.GuildText,
+        parent: FOUNDER_CATEGORY_ID,
+
+        topic: makeTicketTopic({
+          type: 'founder',
+          owner: interaction.user.id,
+          claimer: '0',
+          status: 'open',
+          evaluation: ''
+        }),
+
+        permissionOverwrites: [
+          {
+            id: guild.id,
+            deny: [PermissionFlagsBits.ViewChannel]
+          },
+          {
+            id: interaction.user.id,
+            allow: [
+              PermissionFlagsBits.ViewChannel,
+              PermissionFlagsBits.SendMessages,
+              PermissionFlagsBits.ReadMessageHistory,
+              PermissionFlagsBits.AttachFiles
+            ]
+          },
+          {
+            id: FOUNDER_ROLE_ID,
+            allow: [
+              PermissionFlagsBits.ViewChannel,
+              PermissionFlagsBits.SendMessages,
+              PermissionFlagsBits.ReadMessageHistory
+            ]
+          },
+          {
+            id: client.user.id,
+            allow: [
+              PermissionFlagsBits.ViewChannel,
+              PermissionFlagsBits.SendMessages,
+              PermissionFlagsBits.ReadMessageHistory,
+              PermissionFlagsBits.ManageChannels,
+              PermissionFlagsBits.ManageMessages
+            ]
+          }
+        ]
+      });
+
+      const founderEmbed = new EmbedBuilder()
+        .setColor('#D60000')
+        .setDescription(
+          '__**مرحبا بك داخل تذكرة طَلب الفاوندرية لدى ساوث.**__\n\n' +
+          '__**- يُرجى عزيزي العضو كتابة طَلبك بالتفصيل وإنتظار الرد ، وفي حال الحاجة يتم تحويل التذكرة للمؤسسين.**__\n\n' +
+          '__**٢- نتمنى لكُم التوفيق والامتنان الكامِل.**__'
+        )
+        .setImage(PANEL_IMAGE_URL)
+        .setFooter({ text: '© SOUTH TOWN | 2026' });
+
+      await ticketChannel.send({
+        content: `<@${interaction.user.id}> <@&${FOUNDER_ROLE_ID}>`,
+        embeds: [founderEmbed],
+        components: founderTicketButtons(false, true),
+        files: [PANEL_IMAGE],
+        allowedMentions: {
+          users: [interaction.user.id],
+          roles: [FOUNDER_ROLE_ID]
+        }
+      });
+
+      await interaction.editReply({
+        content: `تم فتح تذكرة الفاوندرية بنجاح: ${ticketChannel}`
+      });
+
+      return;
+    }
+
+    // =====================================
+    // اختيار نوع التذكرة الرئيسية
+    // =====================================
+
     if (
       interaction.isStringSelectMenu() &&
       interaction.customId === 'st_ticket_menu'
@@ -472,15 +706,16 @@ client.on(Events.InteractionCreate, async interaction => {
       const config = TICKET_TYPES[selected];
       const allChannels = await guild.channels.fetch();
 
-      // منع فتح أكثر من تذكرة مفتوحة من نفس النوع
       const existingTicket = allChannels.find(channel => {
         if (!channel || !isManagedTicket(channel)) return false;
 
         const data = getTicketData(channel);
 
-        return data.type === selected &&
+        return (
+          data.type === selected &&
           data.owner === interaction.user.id &&
-          data.status === 'open';
+          data.status === 'open'
+        );
       });
 
       if (existingTicket) {
@@ -497,7 +732,6 @@ client.on(Events.InteractionCreate, async interaction => {
 
       const ticketName = `${config.prefix}-${ticketNumber}`;
 
-      // تحديد الرتبة المسؤولة
       let staffRoleToMention;
 
       if (selected === 'management') {
@@ -510,7 +744,6 @@ client.on(Events.InteractionCreate, async interaction => {
         staffRoleToMention = SUPPORT_ROLE_ID;
       }
 
-      // إنشاء قناة التذكرة
       const ticketChannel = await guild.channels.create({
         name: ticketName,
         type: ChannelType.GuildText,
@@ -559,7 +792,6 @@ client.on(Events.InteractionCreate, async interaction => {
         ]
       });
 
-      // تجهيز بانل التذكرة
       let ticketEmbed;
 
       if (selected === 'complaint') {
@@ -645,7 +877,10 @@ client.on(Events.InteractionCreate, async interaction => {
       return;
     }
 
+    // =====================================
     // التحقق من أن التفاعل داخل تذكرة
+    // =====================================
+
     if (
       interaction.customId?.startsWith('support_') &&
       !isManagedTicket(interaction.channel)
@@ -675,7 +910,9 @@ client.on(Events.InteractionCreate, async interaction => {
               ? 'هذا الزر مخصص لرتبة الأغراض.'
               : data.type === 'store'
                 ? 'هذا الزر مخصص لرتبة المتجر.'
-                : 'هذا الزر مخصص لطاقم الدعم.',
+                : data.type === 'founder'
+                  ? 'هذا الزر مخصص لطاقم التذكرة الحالي.'
+                  : 'هذا الزر مخصص لطاقم الدعم.',
           ephemeral: true
         });
         return;
@@ -692,8 +929,13 @@ client.on(Events.InteractionCreate, async interaction => {
       data.claimer = interaction.user.id;
       await interaction.channel.setTopic(makeTicketTopic(data));
 
+      const isFounderTicket = data.type === 'founder';
+      const isFounderOpen = interaction.channel.parentId === FOUNDER_CATEGORY_ID;
+
       await interaction.update({
-        components: openTicketButtons(true)
+        components: isFounderTicket
+          ? founderTicketButtons(true, isFounderOpen)
+          : openTicketButtons(true)
       });
 
       const claimEmbed = new EmbedBuilder()
@@ -743,8 +985,13 @@ client.on(Events.InteractionCreate, async interaction => {
       data.claimer = '0';
       await interaction.channel.setTopic(makeTicketTopic(data));
 
+      const isFounderTicket = data.type === 'founder';
+      const isFounderOpen = interaction.channel.parentId === FOUNDER_CATEGORY_ID;
+
       await interaction.update({
-        components: openTicketButtons(false)
+        components: isFounderTicket
+          ? founderTicketButtons(false, isFounderOpen)
+          : openTicketButtons(false)
       });
 
       const unclaimEmbed = new EmbedBuilder()
@@ -766,6 +1013,153 @@ client.on(Events.InteractionCreate, async interaction => {
         content: 'تم فك استلام التذكرة.',
         ephemeral: true
       });
+
+      return;
+    }
+
+    // =====================================
+    // تحويل تذكرة الفاوندرية للمسؤولين
+    // =====================================
+
+    if (
+      interaction.isButton() &&
+      interaction.customId === 'founder_transfer'
+    ) {
+      const data = getTicketData(interaction.channel);
+
+      if (data.type !== 'founder') {
+        await interaction.reply({
+          content: 'هذا الزر مخصص لتذاكر الفاوندرية فقط.',
+          ephemeral: true
+        });
+        return;
+      }
+
+      if (interaction.channel.parentId !== FOUNDER_CATEGORY_ID) {
+        await interaction.reply({
+          content: 'تم تحويل هذه التذكرة مسبقاً أو أنها ليست في كاتقوري الفاوندرية.',
+          ephemeral: true
+        });
+        return;
+      }
+
+      const member = await getMember(interaction);
+
+      if (!member.roles.cache.has(FOUNDER_ROLE_ID)) {
+        await interaction.reply({
+          content: 'تحويل التذكرة مخصص لرتبة الفاوندرية فقط.',
+          ephemeral: true
+        });
+        return;
+      }
+
+      await interaction.deferUpdate();
+
+      // نقل التذكرة إلى كاتقوري المسؤولين
+      await interaction.channel.setParent(
+        FOUNDER_MANAGEMENT_CATEGORY_ID,
+        { lockPermissions: false }
+      );
+
+      // استبدال الصلاحيات بالكامل:
+      // العضو + المسؤولون + البوت فقط
+      await interaction.channel.permissionOverwrites.set([
+        {
+          id: interaction.guild.id,
+          deny: [PermissionFlagsBits.ViewChannel]
+        },
+        {
+          id: data.owner,
+          allow: [
+            PermissionFlagsBits.ViewChannel,
+            PermissionFlagsBits.SendMessages,
+            PermissionFlagsBits.ReadMessageHistory,
+            PermissionFlagsBits.AttachFiles
+          ]
+        },
+        {
+          id: FOUNDER_MANAGEMENT_ROLE_ID,
+          allow: [
+            PermissionFlagsBits.ViewChannel,
+            PermissionFlagsBits.SendMessages,
+            PermissionFlagsBits.ReadMessageHistory
+          ]
+        },
+        {
+          id: client.user.id,
+          allow: [
+            PermissionFlagsBits.ViewChannel,
+            PermissionFlagsBits.SendMessages,
+            PermissionFlagsBits.ReadMessageHistory,
+            PermissionFlagsBits.ManageChannels,
+            PermissionFlagsBits.ManageMessages
+          ]
+        }
+      ]);
+
+      // إزالة زر التحويل بعد نجاح العملية
+      await interaction.message.edit({
+        components: founderTicketButtons(
+          data.claimer !== '0',
+          false
+        )
+      });
+
+      const transferEmbed = new EmbedBuilder()
+        .setColor('#D60000')
+        .setDescription(
+          '__**تم تحويل التذكرة إلى المسؤولين بنجاح.**__\n\n' +
+          '__**أصبحت التذكرة الآن مخصصة للمسؤولين، ولم تعد رتبة الفاوندرية قادرة على مشاهدتها.**__'
+        )
+        .setImage(PANEL_IMAGE_URL)
+        .setFooter({ text: '© SOUTH TOWN | 2026' });
+
+      await interaction.channel.send({
+        content: `<@&${FOUNDER_MANAGEMENT_ROLE_ID}>`,
+        embeds: [transferEmbed],
+        files: [PANEL_IMAGE],
+        allowedMentions: {
+          roles: [FOUNDER_MANAGEMENT_ROLE_ID]
+        }
+      });
+
+      return;
+    }
+
+    // =====================================
+    // حذف تذكرة الفاوندرية
+    // =====================================
+
+    if (
+      interaction.isButton() &&
+      interaction.customId === 'founder_delete'
+    ) {
+      const data = getTicketData(interaction.channel);
+
+      if (data.type !== 'founder') {
+        await interaction.reply({
+          content: 'هذا الزر مخصص لتذاكر الفاوندرية فقط.',
+          ephemeral: true
+        });
+        return;
+      }
+
+      if (!(await isTicketStaff(interaction, data))) {
+        await interaction.reply({
+          content: 'حذف التذكرة مخصص لطاقم التذكرة الحالي فقط.',
+          ephemeral: true
+        });
+        return;
+      }
+
+      await interaction.reply({
+        content: 'سيتم حذف تذكرة الفاوندرية الآن.',
+        ephemeral: true
+      });
+
+      await interaction.channel.delete(
+        `Founder ticket deleted by ${interaction.user.tag}`
+      );
 
       return;
     }
@@ -802,7 +1196,6 @@ client.on(Events.InteractionCreate, async interaction => {
         return;
       }
 
-      // حذف الإدارة العليا والأغراض والمتجر مباشرة
       if (
         data.type === 'management' ||
         data.type === 'add_item' ||
@@ -828,7 +1221,6 @@ client.on(Events.InteractionCreate, async interaction => {
         return;
       }
 
-      // إغلاق الدعم والشكوى ونقلها للمراجعة
       data.status = 'closed';
       const config = TICKET_TYPES[data.type];
 
@@ -965,7 +1357,7 @@ client.on(Events.InteractionCreate, async interaction => {
     }
 
     // =====================================
-    // حذف التذكرة
+    // حذف التذكرة المغلقة
     // =====================================
 
     if (
