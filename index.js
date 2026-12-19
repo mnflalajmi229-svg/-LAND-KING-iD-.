@@ -1,4 +1,3 @@
-
 require('dotenv').config();
 
 const fs = require('node:fs/promises');
@@ -658,8 +657,8 @@ client.on(Events.MessageCreate, async message => {
 
         const removeEmbed = new EmbedBuilder()
           .setColor('#D60000')
-          .setDescription(
-            `__**تم إزالة (${role.name}) من ${targetMember} بنجاح.**__\n\n` +
+                .setDescription(
+            `__**تم إعطاء (${role.name}) إلى ${targetMember} بنجاح.**__\n\n` +
             '__**مع أطيب التمنيات بالنجاح والسداد.**__'
           );
 
@@ -672,7 +671,7 @@ client.on(Events.MessageCreate, async message => {
       const addEmbed = new EmbedBuilder()
         .setColor('#D60000')
         .setDescription(
-          `__**تم إعطاء (${role.name}) إلى ${targetMember} بنجاح.**__\n\n` +
+          `__**تم إعطاء (${role.name}) إلى ${targetMember} بنجاح.**__\n\n' +
           '__**مع أطيب التمنيات بالنجاح والسداد.**__'
         );
 
@@ -848,6 +847,42 @@ client.on(Events.MessageCreate, async message => {
     }
 
     // =====================================
+    // لوحة قوانين المتجر
+    // الأمر: -لوحة-قوانين-المتجر
+    // =====================================
+
+    if (message.content === '-لوحة-قوانين-المتجر') {
+      const embed = new EmbedBuilder()
+        .setColor('#D60000')
+        .setTitle('__**SOUTH TOWN | Store Rules**__')
+        .setDescription(
+          '__**قوانين وسياسة المتجر**__\n\n' +
+          '__**1 - يُمنع استرجاع المبلغ بعد الشراء، إلا في الحالات التي تستوجب الاسترداد وفق الأنظمة المعمول بها.**__\n\n' +
+          '__**2 - يرجى التأكد من المنتج والرتبة أو الميزة قبل الشراء.**__\n\n' +
+          '__**3 - يُمنع استغلال المتجر أو التحايل على الدفع.**__\n\n' +
+          '__**4 - المتجر لا يتحمل مسؤولية شراء منتج بالخطأ، مع مراعاة الحقوق النظامية.**__\n\n' +
+          '__**5 - في حال وجود مشكلة بالمنتج أو عدم استلامه، يرجى فتح تذكرة.**__\n\n' +
+          '__**6 - يُمنع طلب التعويض أو الاسترداد دون سبب واضح ومثبت.**__\n\n' +
+          '__**7 - يجب الالتزام بقوانين السيرفر، والشراء لا يعفي من العقوبات.**__\n\n' +
+          '__**8 - يحق للإدارة اتخاذ الإجراءات المناسبة عند إساءة استخدام المتجر.**__\n\n' +
+          '__**ملاحظة: موافقتك على الشراء تعني موافقتك على سياسة المتجر، دون الإخلال بحقوقك النظامية.**__'
+        )
+        .setImage(PANEL_IMAGE_URL)
+        .setFooter({ text: '© SOUTH TOWN | 2026' });
+
+      await message.channel.send({
+        content: '@everyone',
+        embeds: [embed],
+        files: [PANEL_IMAGE],
+        allowedMentions: {
+          parse: ['everyone']
+        }
+      });
+
+      return;
+    }
+
+    // =====================================
     // لوحة طلبات الفاوندرية
     // =====================================
 
@@ -888,7 +923,6 @@ client.on(Events.MessageCreate, async message => {
     await message.reply('حدث خطأ أثناء تنفيذ الأمر.').catch(() => {});
   }
 });
-
 // =====================================
 // التفاعلات
 // =====================================
@@ -923,7 +957,6 @@ client.on(Events.InteractionCreate, async interaction => {
         interaction.user.id
       );
 
-      // إذا كان العضو يملك العضوية بالفعل
       if (member.roles.cache.has(membership.roleId)) {
         await interaction.reply({
           content:
@@ -1164,7 +1197,6 @@ client.on(Events.InteractionCreate, async interaction => {
         return;
       }
 
-      // طلب المتجر من القائمة القديمة
       if (selected === 'store') {
         await interaction.deferReply({ ephemeral: true });
 
