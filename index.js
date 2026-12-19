@@ -1,5 +1,4 @@
 
-
 require('dotenv').config();
 
 const fs = require('node:fs/promises');
@@ -41,7 +40,6 @@ const ADD_ROLE_ID = '1580601949332705481';
 const SUPPORT_ROLE_ID = '1580845777180430406';
 const ADMIN_COMMAND_ROLE_ID = '1580845777180430406';
 
-// رومات الأوامر
 const ROLE_COMMAND_CHANNEL_ID = '1583555101577052310';
 const NICKNAME_COMMAND_CHANNEL_ID = '1583555972469624974';
 
@@ -69,7 +67,69 @@ const FOUNDER_CATEGORY_ID = '1583433574957191199';
 const FOUNDER_MANAGEMENT_ROLE_ID = '1580861400040087612';
 const FOUNDER_MANAGEMENT_CATEGORY_ID = '1583433271553818714';
 
-// الصورة الخاصة بالبانلات الأخرى
+// رتب عضويات المتجر
+const STORE_MEMBERSHIPS = {
+  platinum: {
+    name: 'Platinum',
+    roleId: '1583610881558839356',
+    price: '45 #',
+    benefits: [
+      'منحك 250K عملة ساوث.',
+      'منحك ثلاث MK2 وثلاث SNS.',
+      'مركبتين فاخرة (BMW) لك ولخويك في حال أردت.',
+      'منحك منزل.',
+      'أولوية دخول الرحلات لمدة أسبوعين.',
+      'تغيير اسمك داخل السيرفر.'
+    ]
+  },
+
+  gold: {
+    name: 'GoLD - العضوية الذهبية',
+    roleId: '1583611072902856907',
+    price: '25 #',
+    benefits: [
+      'منحك 100K.',
+      'إثنان MK2.',
+      'بيت صغير.',
+      'سيارة بشرط سعرها 100K وأقل في معرض السيارات.',
+      'أولوية دخول الرحلات لمدة أسبوع.',
+      'تغيير اسمك داخل السيرفر.'
+    ]
+  },
+
+  silver: {
+    name: 'SilveR - العضوية الفضية',
+    roleId: '1583611289287270440',
+    price: '11 #',
+    benefits: [
+      'منحك 50K.',
+      'منحك واحد MK2.',
+      'سيارة من المعرض بشرط سعرها أقل من 50 ألف.',
+      'تغيير اسمك داخل السيرفر لمدة أسبوع.'
+    ]
+  },
+
+  vip: {
+    name: 'كبار الشخصيات',
+    roleId: '1583611464139284672',
+    price: '500M كريدت',
+    benefits: [
+      'تغيير اسمك داخل السيرفر مرتين.'
+    ]
+  },
+
+  boost: {
+    name: 'الكركتر الثالث',
+    roleId: '1583611779089440819',
+    price: '5 بوسترات',
+    benefits: [
+      'فتح الكركتر الثالث.',
+      'عند شراء العضوية، يتم منحك الكركتر الثالث فورًا أو عن طريق التحويل البنكي.'
+    ]
+  }
+};
+
+// الصورة الخاصة بالبانلات
 const PANEL_IMAGE_NAME = 'B8A84AB1-3F85-4FA5-B4C7-47486F720646.png';
 const PANEL_IMAGE = path.join(__dirname, PANEL_IMAGE_NAME);
 const PANEL_IMAGE_URL = `attachment://${PANEL_IMAGE_NAME}`;
@@ -181,12 +241,19 @@ function getTicketData(channel) {
     owner: topic.match(/owner:(\d+)/)?.[1],
     claimer: topic.match(/claimer:(\d+)/)?.[1] || '0',
     status: topic.match(/status:(open|closed)/)?.[1] || 'open',
-    evaluation: topic.match(/evaluation:(good|bad)/)?.[1] || ''
+    evaluation: topic.match(/evaluation:(good|bad)/)?.[1] || '',
+    membership: topic.match(/membership:([a-z_]+)/)?.[1] || ''
   };
 }
 
 function makeTicketTopic(data) {
-  return `type:${data.type}|owner:${data.owner}|claimer:${data.claimer}|status:${data.status}|evaluation:${data.evaluation || 'none'}`;
+  let topic = `type:${data.type}|owner:${data.owner}|claimer:${data.claimer}|status:${data.status}|evaluation:${data.evaluation || 'none'}`;
+
+  if (data.membership) {
+    topic += `|membership:${data.membership}`;
+  }
+
+  return topic;
 }
 
 function isManagedTicket(channel) {
@@ -253,13 +320,173 @@ async function isTicketStaff(interaction, data) {
 }
 
 // =====================================
+// لوحة عضويات المتجر
+// =====================================
+
+function createMembershipEmbed(membership) {
+  const benefits = membership.benefits
+    .map((benefit, index) => `__**${index + 1} - ${benefit}**__`)
+    .join('\n');
+
+  return new EmbedBuilder()
+    .setColor('#D60000')
+    .setTitle(`__**SOUTH TOWN | ${membership.name}**__`)
+    .setDescription(
+      `__**السعر: ${membership.price}**__\n\n` +
+      '__**مميزات العضوية:**__\n\n' +
+      `${benefits}\n\n` +
+      '__**للطلب اضغط على الزر بالأسفل.**__'
+    )
+    .setImage(PANEL_IMAGE_URL)
+    .setFooter({ text: '© SOUTH TOWN | 2026' });
+}
+
+function createMembershipButton(key, membership) {
+  return new ActionRowBuilder().addComponents(
+    new ButtonBuilder()
+      .setCustomId(`store_buy_${key}`)
+      .setLabel(`طلب ${membership.name}`)
+      .setStyle(ButtonStyle.Success)
+      .setEmoji('🛒')
+  );
+}
+
+// =====================================
+// إنشاء تذكرة متجر
+// =====================================
+
+async function createStoreTicket(interaction, membershipKey = '') {
+  const guild = interaction.guild;
+  const config = TICKET_TYPES.store;
+  const allChannels = await guild.channels.fetch();
+
+  const existingTicket = allChannels.find(channel => {
+    if (!channel || !isManagedTicket(channel)) return false;
+
+    const data = getTicketData(channel);
+
+    return (
+      data.type === 'store' &&
+      data.owner === interaction.user.id &&
+      data.status === 'open'
+    );
+  });
+
+  if (existingTicket) {
+    return {
+      existing: true,
+      channel: existingTicket
+    };
+  }
+
+  const ticketNumber = await getNextTicketNumber(
+    config.prefix,
+    allChannels
+  );
+
+  const ticketName = `${config.prefix}-${ticketNumber}`;
+
+  const ticketChannel = await guild.channels.create({
+    name: ticketName,
+    type: ChannelType.GuildText,
+    parent: STORE_CATEGORY_ID,
+
+    topic: makeTicketTopic({
+      type: 'store',
+      owner: interaction.user.id,
+      claimer: '0',
+      status: 'open',
+      evaluation: '',
+      membership: membershipKey
+    }),
+
+    permissionOverwrites: [
+      {
+        id: guild.id,
+        deny: [PermissionFlagsBits.ViewChannel]
+      },
+      {
+        id: interaction.user.id,
+        allow: [
+          PermissionFlagsBits.ViewChannel,
+          PermissionFlagsBits.SendMessages,
+          PermissionFlagsBits.ReadMessageHistory,
+          PermissionFlagsBits.AttachFiles
+        ]
+      },
+      {
+        id: STORE_ROLE_ID,
+        allow: [
+          PermissionFlagsBits.ViewChannel,
+          PermissionFlagsBits.SendMessages,
+          PermissionFlagsBits.ReadMessageHistory
+        ]
+      },
+      {
+        id: client.user.id,
+        allow: [
+          PermissionFlagsBits.ViewChannel,
+          PermissionFlagsBits.SendMessages,
+          PermissionFlagsBits.ReadMessageHistory,
+          PermissionFlagsBits.ManageChannels,
+          PermissionFlagsBits.ManageMessages
+        ]
+      }
+    ]
+  });
+
+  let storeDescription =
+    '__**مرحبا بك داخل تذكرة المتجر لدى ساوث تاون.**__\n\n' +
+    '__**- يُرجى عزيزي العضو كتابة موضوعك بالكامل سواء شراء عضوية أو استفسار عن الدفع الخارجي.**__\n\n';
+
+  if (membershipKey && STORE_MEMBERSHIPS[membershipKey]) {
+    const membership = STORE_MEMBERSHIPS[membershipKey];
+
+    storeDescription +=
+      `__**العضوية المطلوبة: ${membership.name}**__\n` +
+      `__**السعر: ${membership.price}**__\n\n` +
+      '__**مميزات العضوية:**__\n' +
+      membership.benefits
+        .map((benefit, index) => `__**${index + 1} - ${benefit}**__`)
+        .join('\n') +
+      '\n\n';
+  }
+
+  storeDescription +=
+    '__**- نتمنى لكُم التوفيق والامتنان الكامِل.**__';
+
+  const storeEmbed = new EmbedBuilder()
+    .setColor('#D60000')
+    .setTitle('__**SOUTH TOWN | Store**__')
+    .setDescription(storeDescription)
+    .setImage(PANEL_IMAGE_URL)
+    .setFooter({ text: '© SOUTH TOWN | 2026' });
+
+  await ticketChannel.send({
+    content: `<@&${STORE_ROLE_ID}> <@${interaction.user.id}>`,
+    embeds: [storeEmbed],
+    components: openTicketButtons(false),
+    files: [PANEL_IMAGE],
+    allowedMentions: {
+      users: [interaction.user.id],
+      roles: [STORE_ROLE_ID]
+    }
+  });
+
+  return {
+    existing: false,
+    channel: ticketChannel
+  };
+}
+
+// =====================================
 // قائمة التحكم والأزرار
 // =====================================
 
 function ticketControlMenu() {
   const menu = new StringSelectMenuBuilder()
     .setCustomId('support_control')
-    .setPlaceholder('ConTroL For TickeT on STRP')
+    .setPlaceholder('ConTroL For TickeT on SOUTH')
     .addOptions(
       {
         label: 'تغيير اسم التذكرة',
@@ -304,7 +531,6 @@ function openTicketButtons(claimed = false) {
   return [row, ticketControlMenu()];
 }
 
-// أزرار تذكرة الفاوندرية
 function founderTicketButtons(claimed = false, showTransfer = true) {
   const mainRow = new ActionRowBuilder().addComponents(
     new ButtonBuilder()
@@ -372,23 +598,14 @@ client.on(Events.MessageCreate, async message => {
   if (message.author.bot || !message.guild) return;
 
   try {
-
-    // =====================================
-    // التحقق من صلاحية أوامر الإدارة
-    // =====================================
-
     const hasAdminCommandRole =
       message.member?.roles.cache.has(ADMIN_COMMAND_ROLE_ID);
 
     // =====================================
     // أمر إعطاء / إزالة رتبة
-    // الاستخدام: ر @العضو اسم الرتبة
-    // يعمل فقط في الروم المحدد
     // =====================================
 
     if (/^ر\s/.test(message.content)) {
-
-      // تجاهل الأمر تماماً خارج الروم المخصص
       if (message.channelId !== ROLE_COMMAND_CHANNEL_ID) return;
 
       if (!hasAdminCommandRole) {
@@ -436,7 +653,6 @@ client.on(Events.MessageCreate, async message => {
         return;
       }
 
-      // إذا كان العضو يملك الرتبة، تتم إزالتها
       if (targetMember.roles.cache.has(role.id)) {
         await targetMember.roles.remove(role);
 
@@ -447,14 +663,10 @@ client.on(Events.MessageCreate, async message => {
             '__**مع أطيب التمنيات بالنجاح والسداد.**__'
           );
 
-        await message.channel.send({
-          embeds: [removeEmbed]
-        });
-
+        await message.channel.send({ embeds: [removeEmbed] });
         return;
       }
 
-      // إذا كان لا يملك الرتبة، تتم إضافتها
       await targetMember.roles.add(role);
 
       const addEmbed = new EmbedBuilder()
@@ -464,22 +676,15 @@ client.on(Events.MessageCreate, async message => {
           '__**مع أطيب التمنيات بالنجاح والسداد.**__'
         );
 
-      await message.channel.send({
-        embeds: [addEmbed]
-      });
-
+      await message.channel.send({ embeds: [addEmbed] });
       return;
     }
 
     // =====================================
     // أمر تغيير اسم العضو
-    // الاستخدام: اسم @العضو الاسم الجديد
-    // يعمل فقط في الروم المحدد
     // =====================================
 
     if (/^اسم\s/.test(message.content)) {
-
-      // تجاهل الأمر تماماً خارج الروم المخصص
       if (message.channelId !== NICKNAME_COMMAND_CHANNEL_ID) return;
 
       if (!hasAdminCommandRole) {
@@ -622,6 +827,27 @@ client.on(Events.MessageCreate, async message => {
     }
 
     // =====================================
+    // لوحة المتجر الجديدة
+    // الأمر: -لوحة-المتجر
+    // =====================================
+
+    if (message.content === '-لوحة-المتجر') {
+      const memberships = Object.entries(STORE_MEMBERSHIPS);
+
+      for (const [key, membership] of memberships) {
+        await message.channel.send({
+          embeds: [createMembershipEmbed(membership)],
+          components: [
+            createMembershipButton(key, membership)
+          ],
+          files: [PANEL_IMAGE]
+        });
+      }
+
+      return;
+    }
+
+    // =====================================
     // لوحة طلبات الفاوندرية
     // =====================================
 
@@ -669,6 +895,69 @@ client.on(Events.MessageCreate, async message => {
 
 client.on(Events.InteractionCreate, async interaction => {
   try {
+
+    // =====================================
+    // أزرار طلب عضويات المتجر
+    // =====================================
+
+    if (
+      interaction.isButton() &&
+      interaction.customId.startsWith('store_buy_')
+    ) {
+      const membershipKey = interaction.customId.replace(
+        'store_buy_',
+        ''
+      );
+
+      const membership = STORE_MEMBERSHIPS[membershipKey];
+
+      if (!membership) {
+        await interaction.reply({
+          content: 'هذه العضوية غير موجودة.',
+          ephemeral: true
+        });
+        return;
+      }
+
+      const member = await interaction.guild.members.fetch(
+        interaction.user.id
+      );
+
+      // إذا كان العضو يملك العضوية بالفعل
+      if (member.roles.cache.has(membership.roleId)) {
+        await interaction.reply({
+          content:
+            `✅ أنت تملك عضوية **${membership.name}** بالفعل.\n` +
+            'لا تحتاج إلى طلب هذه العضوية مرة أخرى.',
+          ephemeral: true
+        });
+        return;
+      }
+
+      await interaction.deferReply({ ephemeral: true });
+
+      const result = await createStoreTicket(
+        interaction,
+        membershipKey
+      );
+
+      if (result.existing) {
+        await interaction.editReply({
+          content:
+            `عندك تذكرة متجر مفتوحة بالفعل: ${result.channel}\n` +
+            'يرجى إكمال طلبك داخل التذكرة الحالية.'
+        });
+        return;
+      }
+
+      await interaction.editReply({
+        content:
+          `تم فتح طلب عضوية **${membership.name}** بنجاح.\n` +
+          `تفضل بالدخول إلى تذكرتك: ${result.channel}`
+      });
+
+      return;
+    }
 
     // =====================================
     // زر التفعيل
@@ -875,6 +1164,25 @@ client.on(Events.InteractionCreate, async interaction => {
         return;
       }
 
+      // طلب المتجر من القائمة القديمة
+      if (selected === 'store') {
+        await interaction.deferReply({ ephemeral: true });
+
+        const result = await createStoreTicket(interaction);
+
+        if (result.existing) {
+          await interaction.editReply({
+            content: `عندك تذكرة متجر مفتوحة بالفعل: ${result.channel}`
+          });
+        } else {
+          await interaction.editReply({
+            content: `تم فتح تذكرة المتجر بنجاح: ${result.channel}`
+          });
+        }
+
+        return;
+      }
+
       await interaction.deferReply({ ephemeral: true });
 
       const guild = interaction.guild;
@@ -913,8 +1221,6 @@ client.on(Events.InteractionCreate, async interaction => {
         staffRoleToMention = REVIEW_ROLE_ID;
       } else if (selected === 'add_item') {
         staffRoleToMention = ITEM_ROLE_ID;
-      } else if (selected === 'store') {
-        staffRoleToMention = STORE_ROLE_ID;
       } else {
         staffRoleToMention = SUPPORT_ROLE_ID;
       }
@@ -979,7 +1285,7 @@ client.on(Events.InteractionCreate, async interaction => {
             '__**2 - يرجى إرفاق الأدلة والصور إن وجدت.**__\n\n' +
             '__**3 - يُرجى عدم الإزعاج أو منشن الإدارة بشكل متكرر، وسيتم الرد عليك بأقرب وقت.**__\n\n' +
             '__**نتمنى لكم التوفيق والامتنان الكامل.**__\n\n' +
-            '__**ConTroL For TickeT on STRP**__'
+            '__**ConTroL For TickeT on SOUTH**__'
           )
           .setImage(PANEL_IMAGE_URL)
           .setFooter({ text: '© SOUTH TOWN | 2026' });
@@ -1003,19 +1309,7 @@ client.on(Events.InteractionCreate, async interaction => {
             '__**مرحبا بك داخل تذكرة الأغراض لدى ساوث .**__\n\n' +
             '__**يُرجى عزيزي العضو كتابة إسم الغرض والمشكلة الي صارت معك بالتفصيل مع إرسال الدليل إن وجد .**__\n\n' +
             '__**نتمنى لكُم التوفيق والامتنان الكامِل.**__\n\n' +
-            '__**ConTroL For TickeT on STRP**__'
-          )
-          .setImage(PANEL_IMAGE_URL)
-          .setFooter({ text: '© SOUTH TOWN | 2026' });
-
-      } else if (selected === 'store') {
-        ticketEmbed = new EmbedBuilder()
-          .setColor('#D60000')
-          .setTitle('__**SOUTH TOWN | Store**__')
-          .setDescription(
-            '__**مرحبا بك داخل تذكرة المتجر لدى ساوث تاون.**__\n\n' +
-            '__**- يُرجى عزيزي العضو كتابة موضوعك بالكامل سواء شراء عُضوية أو إستفسار عَن الدفع الخارجي.**__\n\n' +
-            '__**- نتمنى لكُم التوفيق والامتنان الكامِل.**__'
+            '__**ConTroL For TickeT on SOUTH**__'
           )
           .setImage(PANEL_IMAGE_URL)
           .setFooter({ text: '© SOUTH TOWN | 2026' });
@@ -1028,7 +1322,7 @@ client.on(Events.InteractionCreate, async interaction => {
             '__**مرحبا بك داخل تذكرة طاقم الإدارة والدعم لدى ساوث.**__\n\n' +
             '__**1 - يُرجى عزيزي العضو كتابة مُبتغاك بالكامل سواء مساعدة أو رتبة معينة وإنتظار الاداري المطلوب.**__\n\n' +
             '__**2 - نتمنى لكم التوفيق والامتنان الكامل.**__\n\n' +
-            '__**ConTroL For TickeT on STRP**__'
+            '__**ConTroL For TickeT on SOUTH**__'
           )
           .setImage(PANEL_IMAGE_URL)
           .setFooter({ text: '© SOUTH TOWN | 2026' });
