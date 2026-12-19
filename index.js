@@ -725,6 +725,40 @@ client.on(Events.MessageCreate, async message => {
     }
 
     // =====================================
+    // أمر عرض جميع إيموجيات السيرفر
+    // =====================================
+
+    if (message.content.trim() === '-ايدي-ايموجي') {
+      const emojis = await message.guild.emojis.fetch();
+
+      if (!emojis.size) {
+        await message.channel.send('لا توجد إيموجيات في هذا السيرفر.');
+        return;
+      }
+
+      const lines = [...emojis.values()].map((emoji, index) =>
+        `**${index + 1}.** ${emoji} | الاسم: \`${emoji.name}\` | ID: \`${emoji.id}\``
+      );
+
+      let current = '**قائمة إيموجيات SOUTH TOWN**\n\n';
+
+      for (const line of lines) {
+        if ((current + line + '\n').length > 1900) {
+          await message.channel.send(current);
+          current = '';
+        }
+
+        current += line + '\n';
+      }
+
+      if (current) {
+        await message.channel.send(current);
+      }
+
+      return;
+    }
+
+    // =====================================
     // لوحة التفعيل
     // =====================================
 
@@ -926,48 +960,6 @@ client.on(Events.MessageCreate, async message => {
 
 
 
- // =====================================
- // أمر عرض جميع إيموجيات السيرفر
- // =====================================
-
-if (message.content.trim() === '-ايدي-ايموجي') {
-  if (!message.guild) return;
-
-  (async () => {
-    try {
-      const emojis = await message.guild.emojis.fetch();
-
-      if (!emojis.size) {
-        await message.channel.send('لا توجد إيموجيات في هذا السيرفر.');
-        return;
-      }
-
-      const lines = [...emojis.values()].map((emoji, index) =>
-        `**${index + 1}.** ${emoji} | الاسم: \`${emoji.name}\` | ID: \`${emoji.id}\``
-      );
-
-      let current = '**قائمة إيموجيات SOUTH TOWN**\n\n';
-
-      for (const line of lines) {
-        if ((current + line + '\n').length > 1900) {
-          await message.channel.send(current);
-          current = '';
-        }
-
-        current += line + '\n';
-      }
-
-      if (current) {
-        await message.channel.send(current);
-      }
-    } catch (error) {
-      console.error('Emoji command error:', error);
-      await message.channel.send('حدث خطأ أثناء جلب الإيموجيات.');
-    }
-  })();
-
-  return;
-}
 
 
 // =====================================
