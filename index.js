@@ -600,6 +600,7 @@ client.on(Events.MessageCreate, async message => {
     const hasAdminCommandRole =
       message.member?.roles.cache.has(ADMIN_COMMAND_ROLE_ID);
 
+    
      // =====================================
     // أمر إعطاء / إزالة رتبة
     // =====================================
@@ -922,6 +923,51 @@ client.on(Events.MessageCreate, async message => {
     await message.reply('حدث خطأ أثناء تنفيذ الأمر.').catch(() => {});
   }
 });
+
+
+// =====================================
+// أمر عرض جميع إيموجيات السيرفر
+// =====================================
+
+if (message.content.trim() === '-ايدي-ايموجي') {
+  if (!message.guild) return;
+
+  const emojis = await message.guild.emojis.fetch();
+
+  if (!emojis.size) {
+    await message.channel.send('لا توجد إيموجيات في هذا السيرفر.');
+    return;
+  }
+
+  const lines = [...emojis.values()].map((emoji, index) => {
+    return (
+      `**${index + 1}.** ${emoji} ` +
+      `| الاسم: \`${emoji.name}\` ` +
+      `| ID: \`${emoji.id}\``
+    );
+  });
+
+  let chunks = [];
+  let current = '**قائمة إيموجيات SOUTH TOWN**\n\n';
+
+  for (const line of lines) {
+    if ((current + line + '\n').length > 1900) {
+      chunks.push(current);
+      current = '';
+    }
+
+    current += line + '\n';
+  }
+
+  if (current) chunks.push(current);
+
+  for (const chunk of chunks) {
+    await message.channel.send(chunk);
+  }
+
+  return;
+}
+
 // =====================================
 // التفاعلات
 // =====================================
