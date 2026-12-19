@@ -600,7 +600,7 @@ client.on(Events.MessageCreate, async message => {
     const hasAdminCommandRole =
       message.member?.roles.cache.has(ADMIN_COMMAND_ROLE_ID);
 
-    // =====================================
+     // =====================================
     // أمر إعطاء / إزالة رتبة
     // =====================================
 
@@ -657,8 +657,8 @@ client.on(Events.MessageCreate, async message => {
 
         const removeEmbed = new EmbedBuilder()
           .setColor('#D60000')
-                .setDescription(
-            `__**تم إعطاء (${role.name}) إلى ${targetMember} بنجاح.**__\n\n` +
+          .setDescription(
+            `__**تم إزالة (${role.name}) من ${targetMember} بنجاح.**__\n\n` +
             '__**مع أطيب التمنيات بالنجاح والسداد.**__'
           );
 
@@ -671,14 +671,13 @@ client.on(Events.MessageCreate, async message => {
       const addEmbed = new EmbedBuilder()
         .setColor('#D60000')
         .setDescription(
-          `__**تم إعطاء (${role.name}) إلى ${targetMember} بنجاح.**__\n\n' +
+          `__**تم إعطاء (${role.name}) إلى ${targetMember} بنجاح.**__\n\n` +
           '__**مع أطيب التمنيات بالنجاح والسداد.**__'
         );
 
       await message.channel.send({ embeds: [addEmbed] });
       return;
     }
-
     // =====================================
     // أمر تغيير اسم العضو
     // =====================================
