@@ -1,3 +1,4 @@
+
 require('dotenv').config();
 
 const fs = require('node:fs/promises');
@@ -59,8 +60,8 @@ const FOUNDER_CATEGORY_ID = '1583433574957191199';
 const FOUNDER_MANAGEMENT_ROLE_ID = '1580861400040087612';
 const FOUNDER_MANAGEMENT_CATEGORY_ID = '1583433271553818714';
 
-// تويتر
-const TWITTER_CHANNEL_ID = '1583906133662498929';
+// تويتر - الروم الجديد المعتمد
+const TWITTER_CHANNEL_ID = '1583906504782647296';
 const TWITTER_DATA_FILE = path.join(__dirname, 'south-twitter-data.json');
 
 const TWITTER_MEMBERSHIP_ROLES = [
@@ -150,7 +151,10 @@ function hasRole(member, roleId) {
 }
 
 async function getMember(interaction) {
-  if (!interaction.guild) throw new Error('هذا الأمر يعمل داخل السيرفر فقط.');
+  if (!interaction.guild) {
+    throw new Error('هذا الأمر يعمل داخل السيرفر فقط.');
+  }
+
   return interaction.guild.members.fetch(interaction.user.id);
 }
 
@@ -175,12 +179,22 @@ function makePanelEmbed(description, title = null) {
   return embed;
 }
 
+// جميع البانلات التي تستخدم هذه الدالة تحصل على الصورة المعتمدة.
 async function sendPanel(channel, payload) {
   try {
     await fs.access(PANEL_IMAGE);
-    payload.files = [PANEL_IMAGE];
-    if (payload.embeds?.[0]) payload.embeds[0].setImage(PANEL_IMAGE_URL);
-  } catch {}
+
+    payload.files = [
+      ...(payload.files || []),
+      PANEL_IMAGE
+    ];
+
+    if (payload.embeds?.[0]) {
+      payload.embeds[0].setImage(PANEL_IMAGE_URL);
+    }
+  } catch (error) {
+    console.error('صورة البانل غير موجودة أو تعذر الوصول إليها:', error.message);
+  }
 
   return channel.send(payload);
 }
@@ -195,7 +209,9 @@ async function getNextTicketNumber(prefix, channels) {
   let counters = {};
 
   try {
-    counters = JSON.parse(await fs.readFile(TICKET_COUNTER_FILE, 'utf8'));
+    counters = JSON.parse(
+      await fs.readFile(TICKET_COUNTER_FILE, 'utf8')
+    );
   } catch {
     counters = {};
   }
@@ -204,6 +220,7 @@ async function getNextTicketNumber(prefix, channels) {
 
   for (const channel of channels.values()) {
     if (!channel) continue;
+
     const match = channel.name.match(pattern);
 
     if (match) {
@@ -280,7 +297,9 @@ function makeTicketTopic(data) {
     `type:${data.type}|owner:${data.owner}|claimer:${data.claimer}` +
     `|status:${data.status}|evaluation:${data.evaluation || 'none'}`;
 
-  if (data.membership) topic += `|membership:${data.membership}`;
+  if (data.membership) {
+    topic += `|membership:${data.membership}`;
+  }
 
   return topic;
 }
@@ -305,9 +324,17 @@ async function isReviewStaff(interaction) {
 async function isTicketStaff(interaction, data) {
   const member = await getMember(interaction);
 
-  if (data.type === 'management') return hasRole(member, REVIEW_ROLE_ID);
-  if (data.type === 'add_item') return hasRole(member, ITEM_ROLE_ID);
-  if (data.type === 'store') return hasRole(member, STORE_ROLE_ID);
+  if (data.type === 'management') {
+    return hasRole(member, REVIEW_ROLE_ID);
+  }
+
+  if (data.type === 'add_item') {
+    return hasRole(member, ITEM_ROLE_ID);
+  }
+
+  if (data.type === 'store') {
+    return hasRole(member, STORE_ROLE_ID);
+  }
 
   if (data.type === 'founder') {
     if (interaction.channel.parentId === FOUNDER_CATEGORY_ID) {
@@ -348,11 +375,13 @@ function openTicketButtons(claimed = false) {
       .setLabel('استلام التَذكِرة')
       .setStyle(ButtonStyle.Success)
       .setDisabled(claimed),
+
     new ButtonBuilder()
       .setCustomId('support_unclaim')
       .setLabel('فَك إستلام')
       .setStyle(ButtonStyle.Secondary)
       .setDisabled(!claimed),
+
     new ButtonBuilder()
       .setCustomId('support_close')
       .setLabel('إغلاق التَذكِرة')
@@ -370,11 +399,13 @@ function founderTicketButtons(claimed = false, showTransfer = true) {
         .setLabel('استلام التكت')
         .setStyle(ButtonStyle.Success)
         .setDisabled(claimed),
+
       new ButtonBuilder()
         .setCustomId('support_unclaim')
         .setLabel('ترك التكت')
         .setStyle(ButtonStyle.Secondary)
         .setDisabled(!claimed),
+
       new ButtonBuilder()
         .setCustomId('founder_delete')
         .setLabel('حذف التكت')
@@ -436,6 +467,7 @@ async function createStoreTicket(interaction, membershipKey = '') {
 
   const existingTicket = allChannels.find(channel => {
     if (!channel || !isManagedTicket(channel)) return false;
+
     const data = getTicketData(channel);
 
     return data.type === 'store' &&
@@ -443,7 +475,9 @@ async function createStoreTicket(interaction, membershipKey = '') {
       data.status === 'open';
   });
 
-  if (existingTicket) return { existing: true, channel: existingTicket };
+  if (existingTicket) {
+    return { existing: true, channel: existingTicket };
+  }
 
   const number = await getNextTicketNumber(config.prefix, allChannels);
 
@@ -460,7 +494,10 @@ async function createStoreTicket(interaction, membershipKey = '') {
       membership: membershipKey
     }),
     permissionOverwrites: [
-      { id: guild.id, deny: [PermissionFlagsBits.ViewChannel] },
+      {
+        id: guild.id,
+        deny: [PermissionFlagsBits.ViewChannel]
+      },
       {
         id: interaction.user.id,
         allow: [
@@ -509,7 +546,10 @@ async function createStoreTicket(interaction, membershipKey = '') {
 
   description += '__**- نتمنى لكُم التوفيق والامتنان الكامِل.**__';
 
-  const embed = makePanelEmbed(description, '__**SOUTH TOWN | Store**__');
+  const embed = makePanelEmbed(
+    description,
+    '__**SOUTH TOWN | Store**__'
+  );
 
   await sendPanel(ticketChannel, {
     content: `<@&${STORE_ROLE_ID}> <@${interaction.user.id}>`,
@@ -545,7 +585,9 @@ async function saveTwitter() {
 
 async function loadTwitter() {
   try {
-    const data = JSON.parse(await fs.readFile(TWITTER_DATA_FILE, 'utf8'));
+    const data = JSON.parse(
+      await fs.readFile(TWITTER_DATA_FILE, 'utf8')
+    );
 
     twitterData = {
       accounts: Array.isArray(data.accounts) ? data.accounts : [],
@@ -576,12 +618,14 @@ function getAccount(accountId) {
 }
 
 function getUserAccounts(discordId) {
-  return twitterData.accounts.filter(account => account.ownerId === discordId);
+  return twitterData.accounts.filter(
+    account => account.ownerId === discordId
+  );
 }
 
 function getActiveAccount(discordId) {
-  return twitterData.accounts.find(account =>
-    account.ownerId === discordId && account.active
+  return twitterData.accounts.find(
+    account => account.ownerId === discordId && account.active
   );
 }
 
@@ -634,19 +678,29 @@ function twitterEmbed(description, title = 'SOUTH TOWN | Twitter') {
 }
 
 function twitterModal(customId, title, fields) {
-  const modal = new ModalBuilder().setCustomId(customId).setTitle(title);
+  const modal = new ModalBuilder()
+    .setCustomId(customId)
+    .setTitle(title);
 
   for (const field of fields) {
     const input = new TextInputBuilder()
       .setCustomId(field.id)
       .setLabel(field.label)
-      .setStyle(field.paragraph ? TextInputStyle.Paragraph : TextInputStyle.Short)
+      .setStyle(
+        field.paragraph
+          ? TextInputStyle.Paragraph
+          : TextInputStyle.Short
+      )
       .setRequired(field.required !== false)
       .setMaxLength(field.max || 100);
 
-    if (field.placeholder) input.setPlaceholder(field.placeholder);
+    if (field.placeholder) {
+      input.setPlaceholder(field.placeholder);
+    }
 
-    modal.addComponents(new ActionRowBuilder().addComponents(input));
+    modal.addComponents(
+      new ActionRowBuilder().addComponents(input)
+    );
   }
 
   return modal;
@@ -659,11 +713,13 @@ function tweetButtons(tweet) {
       .setLabel(`إعجاب ${tweet.likes.length}`)
       .setEmoji('❤️')
       .setStyle(ButtonStyle.Primary),
+
     new ButtonBuilder()
       .setCustomId(`tw_reply_${tweet.id}`)
       .setLabel('رد')
       .setEmoji('💬')
       .setStyle(ButtonStyle.Secondary),
+
     new ButtonBuilder()
       .setCustomId(`tw_vote_${tweet.id}`)
       .setLabel('تصويت')
@@ -673,15 +729,12 @@ function tweetButtons(tweet) {
   );
 }
 
-async function sendTweet(tweet) {
-  const channel = await client.channels.fetch(TWITTER_CHANNEL_ID);
-
-  if (!channel || !channel.isTextBased()) {
-    throw new Error('روم تويتر غير موجود أو ليس رومًا نصيًا.');
-  }
-
+function buildTweetEmbed(tweet) {
   const account = getAccount(tweet.accountId);
-  if (!account) throw new Error('حساب تويتر غير موجود.');
+
+  if (!account) {
+    throw new Error('حساب تويتر غير موجود.');
+  }
 
   const embed = new EmbedBuilder()
     .setColor('#1DA1F2')
@@ -691,27 +744,47 @@ async function sendTweet(tweet) {
     })
     .setDescription(tweet.content)
     .setTimestamp(new Date(tweet.createdAt))
-    .setFooter({ text: `SOUTH TOWN TWITTER • ${tweet.id}` });
+    .setFooter({
+      text: `SOUTH TOWN TWITTER • ${tweet.id}`
+    });
 
-  if (tweet.image) embed.setImage(tweet.image);
+  if (tweet.image) {
+    embed.setImage(tweet.image);
+  }
 
   if (tweet.poll) {
     const total = tweet.poll.votes.length;
-    const results = tweet.poll.options.map((option, index) => {
-      const count = tweet.poll.votes.filter(vote => vote.option === index).length;
-      const percentage = total ? Math.round(count / total * 100) : 0;
 
-      return `**${index + 1}. ${option}** — ${count} (${percentage}%)`;
+    const results = tweet.poll.options.map((option, index) => {
+      const count = tweet.poll.votes.filter(
+        vote => vote.option === index
+      ).length;
+
+      const percentage = total
+        ? Math.round(count / total * 100)
+        : 0;
+
+      return `__**${index + 1}. ${option}**__ — ${count} (${percentage}%)`;
     }).join('\n');
 
     embed.addFields({
-      name: '📊 استطلاع الرأي',
-      value: `${results}\n\nإجمالي الأصوات: **${total}**`
+      name: '__**📊 استطلاع الرأي**__',
+      value: `${results}\n\n__**إجمالي الأصوات: ${total}**__`
     });
   }
 
+  return embed;
+}
+
+async function sendTweet(tweet) {
+  const channel = await client.channels.fetch(TWITTER_CHANNEL_ID);
+
+  if (!channel || !channel.isTextBased() || !channel.send) {
+    throw new Error('روم تويتر غير موجود أو ليس رومًا نصيًا.');
+  }
+
   const sent = await channel.send({
-    embeds: [embed],
+    embeds: [buildTweetEmbed(tweet)],
     components: [tweetButtons(tweet)]
   });
 
@@ -726,37 +799,13 @@ async function refreshTweet(tweet) {
 
   try {
     const channel = await client.channels.fetch(TWITTER_CHANNEL_ID);
+
+    if (!channel || !channel.isTextBased()) return;
+
     const message = await channel.messages.fetch(tweet.messageId);
-    const account = getAccount(tweet.accountId);
-
-    const embed = new EmbedBuilder()
-      .setColor('#1DA1F2')
-      .setAuthor({
-        name: `${account.displayName} (@${account.username})`,
-        iconURL: account.avatar || undefined
-      })
-      .setDescription(tweet.content)
-      .setTimestamp(new Date(tweet.createdAt))
-      .setFooter({ text: `SOUTH TOWN TWITTER • ${tweet.id}` });
-
-    if (tweet.image) embed.setImage(tweet.image);
-
-    if (tweet.poll) {
-      const total = tweet.poll.votes.length;
-      const results = tweet.poll.options.map((option, index) => {
-        const count = tweet.poll.votes.filter(vote => vote.option === index).length;
-        const percentage = total ? Math.round(count / total * 100) : 0;
-        return `**${index + 1}. ${option}** — ${count} (${percentage}%)`;
-      }).join('\n');
-
-      embed.addFields({
-        name: '📊 استطلاع الرأي',
-        value: `${results}\n\nإجمالي الأصوات: **${total}**`
-      });
-    }
 
     await message.edit({
-      embeds: [embed],
+      embeds: [buildTweetEmbed(tweet)],
       components: [tweetButtons(tweet)]
     });
   } catch (error) {
@@ -821,7 +870,9 @@ client.on(Events.MessageCreate, async message => {
       const targetMember = message.mentions.members.first();
 
       if (!targetMember) {
-        await message.reply('يرجى منشن العضو.\nمثال: `ر @العضو اسم الرتبة`');
+        await message.reply(
+          'يرجى منشن العضو.\nمثال: `ر @العضو اسم الرتبة`'
+        );
         return;
       }
 
@@ -851,7 +902,9 @@ client.on(Events.MessageCreate, async message => {
         !botMember ||
         role.position >= botMember.roles.highest.position
       ) {
-        await message.reply('لا أستطيع إعطاء هذه الرتبة بسبب ترتيب الرتب أو لأنها رتبة مُدارة.');
+        await message.reply(
+          'لا أستطيع إعطاء هذه الرتبة بسبب ترتيب الرتب أو لأنها رتبة مُدارة.'
+        );
         return;
       }
 
@@ -865,7 +918,7 @@ client.on(Events.MessageCreate, async message => {
             '__**مع أطيب التمنيات بالنجاح والسداد.**__'
           );
 
-        await message.channel.send({ embeds: [embed] });
+        await sendPanel(message.channel, { embeds: [embed] });
       } else {
         await targetMember.roles.add(role);
 
@@ -876,7 +929,7 @@ client.on(Events.MessageCreate, async message => {
             '__**مع أطيب التمنيات بالنجاح والسداد.**__'
           );
 
-        await message.channel.send({ embeds: [embed] });
+        await sendPanel(message.channel, { embeds: [embed] });
       }
 
       return;
@@ -894,7 +947,9 @@ client.on(Events.MessageCreate, async message => {
       const targetMember = message.mentions.members.first();
 
       if (!targetMember) {
-        await message.reply('يرجى منشن العضو.\nمثال: `اسم @العضو الاسم الجديد`');
+        await message.reply(
+          'يرجى منشن العضو.\nمثال: `اسم @العضو الاسم الجديد`'
+        );
         return;
       }
 
@@ -909,7 +964,11 @@ client.on(Events.MessageCreate, async message => {
       }
 
       await targetMember.setNickname(newNickname);
-      await message.reply(`تم تغيير اسم ${targetMember} إلى **${newNickname}** بنجاح.`);
+
+      await message.reply(
+        `تم تغيير اسم ${targetMember} إلى **${newNickname}** بنجاح.`
+      );
+
       return;
     }
 
@@ -927,7 +986,7 @@ client.on(Events.MessageCreate, async message => {
           `**${index + 1}.** ${emoji} | الاسم: \`${emoji.name}\` | ID: \`${emoji.id}\``
       );
 
-      let current = '**قائمة إيموجيات SOUTH TOWN**\n\n';
+      let current = '__**قائمة إيموجيات SOUTH TOWN**__\n\n';
 
       for (const line of lines) {
         if ((current + line + '\n').length > 1900) {
@@ -938,7 +997,10 @@ client.on(Events.MessageCreate, async message => {
         current += line + '\n';
       }
 
-      if (current) await message.channel.send(current);
+      if (current) {
+        await message.channel.send(current);
+      }
+
       return;
     }
 
@@ -957,7 +1019,9 @@ client.on(Events.MessageCreate, async message => {
 
       await sendPanel(message.channel, {
         embeds: [embed],
-        components: [new ActionRowBuilder().addComponents(button)]
+        components: [
+          new ActionRowBuilder().addComponents(button)
+        ]
       });
 
       return;
@@ -984,16 +1048,43 @@ client.on(Events.MessageCreate, async message => {
         .setCustomId('st_ticket_menu')
         .setPlaceholder('اختر نوع التذكرة')
         .addOptions(
-          { label: 'Support Team', description: 'طاقم الإدارة والدعم', value: 'support', emoji: '🎧' },
-          { label: 'Complaint Team', description: 'تذكرة مخصصة للشكاوي', value: 'complaint', emoji: '❗' },
-          { label: 'High Management Team', description: 'تذكرة الإدارة العليا', value: 'management', emoji: '📝' },
-          { label: 'Add Item Ticket', description: 'مخصص لأغراض اللاعبين', value: 'add_item', emoji: '🗃️' },
-          { label: 'Store Ticket', description: 'مخصص للعضويات والدفع', value: 'store', emoji: '🛒' }
+          {
+            label: 'Support Team',
+            description: 'طاقم الإدارة والدعم',
+            value: 'support',
+            emoji: '🎧'
+          },
+          {
+            label: 'Complaint Team',
+            description: 'تذكرة مخصصة للشكاوي',
+            value: 'complaint',
+            emoji: '❗'
+          },
+          {
+            label: 'High Management Team',
+            description: 'تذكرة الإدارة العليا',
+            value: 'management',
+            emoji: '📝'
+          },
+          {
+            label: 'Add Item Ticket',
+            description: 'مخصص لأغراض اللاعبين',
+            value: 'add_item',
+            emoji: '🗃️'
+          },
+          {
+            label: 'Store Ticket',
+            description: 'مخصص للعضويات والدفع',
+            value: 'store',
+            emoji: '🛒'
+          }
         );
 
       await sendPanel(message.channel, {
         embeds: [embed],
-        components: [new ActionRowBuilder().addComponents(menu)]
+        components: [
+          new ActionRowBuilder().addComponents(menu)
+        ]
       });
 
       return;
@@ -1039,8 +1130,8 @@ client.on(Events.MessageCreate, async message => {
     // لوحة الفاوندرية
     if (message.content === '-لوحة-الفاوندرية') {
       const embed = makePanelEmbed(
-        '__**مرحبا بك داخل تذاكر طلب الفاوندرية لدى ساوث .**__\n\n' +
-        '__**- يُرجى عزيزي العضو كتابة طلبك بالتفصيل وإنتظار الرد ، وفي حال الحاجة يتم تحويل التذكرة للمؤسسين.**__\n\n' +
+        '__**مرحبا بك داخل تذاكر طلب الفاوندرية لدى ساوث.**__\n\n' +
+        '__**- يُرجى عزيزي العضو كتابة طلبك بالتفصيل وإنتظار الرد، وفي حال الحاجة يتم تحويل التذكرة للمؤسسين.**__\n\n' +
         '__**٢- نتمنى لكُم التوفيق والامتنان الكامِل.**__'
       );
 
@@ -1056,32 +1147,34 @@ client.on(Events.MessageCreate, async message => {
 
       await sendPanel(message.channel, {
         embeds: [embed],
-        components: [new ActionRowBuilder().addComponents(menu)]
+        components: [
+          new ActionRowBuilder().addComponents(menu)
+        ]
       });
 
       return;
     }
 
-    // لوحة تويتر
+    // لوحة تويتر - مع الصورة المعتمدة
     if (message.content === '-لوحة-تويتر') {
       const embed = new EmbedBuilder()
         .setColor('#1DA1F2')
-        .setTitle('SOUTH TOWN | Twitter')
+        .setTitle('__**SOUTH TOWN | Twitter**__')
         .setDescription(
-          '**مرحباً بك في تويتر ساوث تاون.**\n\n' +
-          'من هنا تقدر تنشئ حسابك وتشارك تغريداتك وتتفاعل مع بقية الأعضاء.\n\n' +
-          '**الخدمات المتاحة:**\n' +
-          '📝 إنشاء حساب\n' +
-          '✍️ نشر التغريدات\n' +
-          '❤️ الإعجاب والردود\n' +
-          '📊 استطلاعات الرأي\n' +
-          '🔎 البحث والاستكشاف\n' +
-          '🔔 الإشعارات\n\n' +
-          '**اختر الخدمة من القائمة بالأسفل.**'
+          '__**مرحباً بك في تويتر ساوث تاون.**__\n\n' +
+          '__**من هنا تقدر تنشئ حسابك وتشارك تغريداتك وتتفاعل مع بقية الأعضاء.**__\n\n' +
+          '__**الخدمات المتاحة:**__\n' +
+          '__**📝 إنشاء حساب**__\n' +
+          '__**✍️ نشر التغريدات**__\n' +
+          '__**❤️ الإعجاب والردود**__\n' +
+          '__**📊 استطلاعات الرأي**__\n' +
+          '__**🔎 البحث والاستكشاف**__\n' +
+          '__**🔔 الإشعارات**__\n\n' +
+          '__**اختر الخدمة من القائمة بالأسفل.**__'
         )
         .setFooter({ text: 'SOUTH TOWN TWITTER' });
 
-      await message.channel.send({
+      await sendPanel(message.channel, {
         embeds: [embed],
         components: [twitterMenu()]
       });
@@ -1156,7 +1249,10 @@ client.on(Events.InteractionCreate, async interaction => {
         .setRequired(true)
         .setMaxLength(30);
 
-      modal.addComponents(new ActionRowBuilder().addComponents(input));
+      modal.addComponents(
+        new ActionRowBuilder().addComponents(input)
+      );
+
       await interaction.showModal(modal);
       return;
     }
@@ -1166,7 +1262,9 @@ client.on(Events.InteractionCreate, async interaction => {
     // =====================================
 
     if (interaction.isModalSubmit() && interaction.customId === 'activation_form') {
-      const psnId = interaction.fields.getTextInputValue('psn_id').trim();
+      const psnId = interaction.fields
+        .getTextInputValue('psn_id')
+        .trim();
 
       if (!psnId) {
         await safeReply(interaction, 'اكتب ايدي سوني صحيح.');
@@ -1186,6 +1284,7 @@ client.on(Events.InteractionCreate, async interaction => {
         );
       } catch (error) {
         console.error('خطأ التفعيل:', error);
+
         await safeReply(
           interaction,
           'ما قدرت أفعل عضويتك. تأكد من صلاحيات البوت وترتيب الرتب.'
@@ -1199,7 +1298,10 @@ client.on(Events.InteractionCreate, async interaction => {
     // فتح تذكرة الفاوندرية
     // =====================================
 
-    if (interaction.isStringSelectMenu() && interaction.customId === 'founder_ticket_menu') {
+    if (
+      interaction.isStringSelectMenu() &&
+      interaction.customId === 'founder_ticket_menu'
+    ) {
       await interaction.deferReply({ ephemeral: true });
 
       const guild = interaction.guild;
@@ -1207,6 +1309,7 @@ client.on(Events.InteractionCreate, async interaction => {
 
       const existing = allChannels.find(channel => {
         if (!channel || !isManagedTicket(channel)) return false;
+
         const data = getTicketData(channel);
 
         return data.type === 'founder' &&
@@ -1235,7 +1338,10 @@ client.on(Events.InteractionCreate, async interaction => {
           evaluation: ''
         }),
         permissionOverwrites: [
-          { id: guild.id, deny: [PermissionFlagsBits.ViewChannel] },
+          {
+            id: guild.id,
+            deny: [PermissionFlagsBits.ViewChannel]
+          },
           {
             id: interaction.user.id,
             allow: [
@@ -1268,7 +1374,7 @@ client.on(Events.InteractionCreate, async interaction => {
 
       const embed = makePanelEmbed(
         '__**مرحبا بك داخل تذكرة طَلب الفاوندرية لدى ساوث.**__\n\n' +
-        '__**- يُرجى عزيزي العضو كتابة طَلبك بالتفصيل وإنتظار الرد ، وفي حال الحاجة يتم تحويل التذكرة للمؤسسين.**__\n\n' +
+        '__**- يُرجى عزيزي العضو كتابة طَلبك بالتفصيل وإنتظار الرد، وفي حال الحاجة يتم تحويل التذكرة للمؤسسين.**__\n\n' +
         '__**٢- نتمنى لكُم التوفيق والامتنان الكامِل.**__'
       );
 
@@ -1293,16 +1399,23 @@ client.on(Events.InteractionCreate, async interaction => {
     // اختيار نوع التذكرة
     // =====================================
 
-    if (interaction.isStringSelectMenu() && interaction.customId === 'st_ticket_menu') {
+    if (
+      interaction.isStringSelectMenu() &&
+      interaction.customId === 'st_ticket_menu'
+    ) {
       const selected = interaction.values[0];
 
       if (!TICKET_TYPES[selected]) {
-        await safeReply(interaction, 'هذا النوع من التذاكر لم يتم تفعيله بعد.');
+        await safeReply(
+          interaction,
+          'هذا النوع من التذاكر لم يتم تفعيله بعد.'
+        );
         return;
       }
 
       if (selected === 'store') {
         await interaction.deferReply({ ephemeral: true });
+
         const result = await createStoreTicket(interaction);
 
         await interaction.editReply({
@@ -1322,6 +1435,7 @@ client.on(Events.InteractionCreate, async interaction => {
 
       const existing = allChannels.find(channel => {
         if (!channel || !isManagedTicket(channel)) return false;
+
         const data = getTicketData(channel);
 
         return data.type === selected &&
@@ -1336,14 +1450,22 @@ client.on(Events.InteractionCreate, async interaction => {
         return;
       }
 
-      const number = await getNextTicketNumber(config.prefix, allChannels);
+      const number = await getNextTicketNumber(
+        config.prefix,
+        allChannels
+      );
+
       const ticketName = `${config.prefix}-${number}`;
 
       let staffRole;
 
-      if (selected === 'management') staffRole = REVIEW_ROLE_ID;
-      else if (selected === 'add_item') staffRole = ITEM_ROLE_ID;
-      else staffRole = SUPPORT_ROLE_ID;
+      if (selected === 'management') {
+        staffRole = REVIEW_ROLE_ID;
+      } else if (selected === 'add_item') {
+        staffRole = ITEM_ROLE_ID;
+      } else {
+        staffRole = SUPPORT_ROLE_ID;
+      }
 
       const ticketChannel = await guild.channels.create({
         name: ticketName,
@@ -1357,7 +1479,10 @@ client.on(Events.InteractionCreate, async interaction => {
           evaluation: ''
         }),
         permissionOverwrites: [
-          { id: guild.id, deny: [PermissionFlagsBits.ViewChannel] },
+          {
+            id: guild.id,
+            deny: [PermissionFlagsBits.ViewChannel]
+          },
           {
             id: interaction.user.id,
             allow: [
@@ -1392,7 +1517,8 @@ client.on(Events.InteractionCreate, async interaction => {
       let title;
 
       if (selected === 'complaint') {
-        title = 'SOUTH TOWN | Complaint';
+        title = '__**SOUTH TOWN | Complaint**__';
+
         description =
           '__**مرحبا بك داخل تذكرة الشكاوى لدى ساوث.**__\n\n' +
           '__**1 - يرجى عزيزي العضو شرح الشكوى بالكامل مع توضيح تفاصيل المشكلة.**__\n\n' +
@@ -1400,18 +1526,21 @@ client.on(Events.InteractionCreate, async interaction => {
           '__**3 - يُرجى عدم الإزعاج أو منشن الإدارة بشكل متكرر، وسيتم الرد عليك بأقرب وقت.**__\n\n' +
           '__**نتمنى لكم التوفيق والامتنان الكامل.**__';
       } else if (selected === 'management') {
-        title = 'SOUTH TOWN | High Management';
+        title = '__**SOUTH TOWN | High Management**__';
+
         description =
-          '__**-مَرحبا بِكَم داخِل تَذكِرة الإدارة العُليا لدى ساوث .**__\n\n' +
-          '__**- يُرجى كتابة سَبب فتح التذكرة بوضوح ، وفتح التذكرة بدون سبب واضح يُؤدي إلى باند ( ساعة) .**__';
+          '__**- مَرحبا بِكَم داخِل تَذكِرة الإدارة العُليا لدى ساوث.**__\n\n' +
+          '__**- يُرجى كتابة سَبب فتح التذكرة بوضوح، وفتح التذكرة بدون سبب واضح يُؤدي إلى باند (ساعة).**__';
       } else if (selected === 'add_item') {
-        title = 'SOUTH TOWN | Add Item';
+        title = '__**SOUTH TOWN | Add Item**__';
+
         description =
-          '__**مرحبا بك داخل تذكرة الأغراض لدى ساوث .**__\n\n' +
-          '__**يُرجى عزيزي العضو كتابة إسم الغرض والمشكلة الي صارت معك بالتفصيل مع إرسال الدليل إن وجد .**__\n\n' +
+          '__**مرحبا بك داخل تذكرة الأغراض لدى ساوث.**__\n\n' +
+          '__**يُرجى عزيزي العضو كتابة إسم الغرض والمشكلة الي صارت معك بالتفصيل مع إرسال الدليل إن وجد.**__\n\n' +
           '__**نتمنى لكُم التوفيق والامتنان الكامِل.**__';
       } else {
-        title = 'SOUTH TOWN | Support';
+        title = '__**SOUTH TOWN | Support**__';
+
         description =
           '__**مرحبا بك داخل تذكرة طاقم الإدارة والدعم لدى ساوث.**__\n\n' +
           '__**1 - يُرجى عزيزي العضو كتابة مُبتغاك بالكامل سواء مساعدة أو رتبة معينة وإنتظار الاداري المطلوب.**__\n\n' +
@@ -1438,14 +1567,17 @@ client.on(Events.InteractionCreate, async interaction => {
     }
 
     // =====================================
-    // أزرار التذاكر - تحقق القناة
+    // تحقق القناة لأزرار التذاكر
     // =====================================
 
     if (
       interaction.customId?.startsWith('support_') &&
       !isManagedTicket(interaction.channel)
     ) {
-      await safeReply(interaction, 'هذا الأمر يعمل داخل التذاكر فقط.');
+      await safeReply(
+        interaction,
+        'هذا الأمر يعمل داخل التذاكر فقط.'
+      );
       return;
     }
 
@@ -1453,24 +1585,37 @@ client.on(Events.InteractionCreate, async interaction => {
     // استلام التذكرة
     // =====================================
 
-    if (interaction.isButton() && interaction.customId === 'support_claim') {
+    if (
+      interaction.isButton() &&
+      interaction.customId === 'support_claim'
+    ) {
       const data = getTicketData(interaction.channel);
 
       if (!(await isTicketStaff(interaction, data))) {
-        await safeReply(interaction, 'هذا الزر مخصص لطاقم التذكرة.');
+        await safeReply(
+          interaction,
+          'هذا الزر مخصص لطاقم التذكرة.'
+        );
         return;
       }
 
       if (data.status !== 'open' || data.claimer !== '0') {
-        await safeReply(interaction, 'التذكرة مغلقة أو مستلمة بالفعل.');
+        await safeReply(
+          interaction,
+          'التذكرة مغلقة أو مستلمة بالفعل.'
+        );
         return;
       }
 
       data.claimer = interaction.user.id;
-      await interaction.channel.setTopic(makeTicketTopic(data));
+
+      await interaction.channel.setTopic(
+        makeTicketTopic(data)
+      );
 
       const founder = data.type === 'founder';
-      const founderOpen = interaction.channel.parentId === FOUNDER_CATEGORY_ID;
+      const founderOpen =
+        interaction.channel.parentId === FOUNDER_CATEGORY_ID;
 
       await interaction.update({
         components: founder
@@ -1483,7 +1628,10 @@ client.on(Events.InteractionCreate, async interaction => {
         '__**- طاقم ساوث يتمنى لك كامل التوفيق المهني والتقني.**__'
       );
 
-      await sendPanel(interaction.channel, { embeds: [embed] });
+      await sendPanel(interaction.channel, {
+        embeds: [embed]
+      });
+
       return;
     }
 
@@ -1491,24 +1639,37 @@ client.on(Events.InteractionCreate, async interaction => {
     // ترك التذكرة
     // =====================================
 
-    if (interaction.isButton() && interaction.customId === 'support_unclaim') {
+    if (
+      interaction.isButton() &&
+      interaction.customId === 'support_unclaim'
+    ) {
       const data = getTicketData(interaction.channel);
 
       if (!(await isTicketStaff(interaction, data))) {
-        await safeReply(interaction, 'ما عندك صلاحية ترك التذكرة.');
+        await safeReply(
+          interaction,
+          'ما عندك صلاحية ترك التذكرة.'
+        );
         return;
       }
 
       if (data.status !== 'open' || data.claimer === '0') {
-        await safeReply(interaction, 'التذكرة غير مستلمة أو مغلقة.');
+        await safeReply(
+          interaction,
+          'التذكرة غير مستلمة أو مغلقة.'
+        );
         return;
       }
 
       data.claimer = '0';
-      await interaction.channel.setTopic(makeTicketTopic(data));
+
+      await interaction.channel.setTopic(
+        makeTicketTopic(data)
+      );
 
       const founder = data.type === 'founder';
-      const founderOpen = interaction.channel.parentId === FOUNDER_CATEGORY_ID;
+      const founderOpen =
+        interaction.channel.parentId === FOUNDER_CATEGORY_ID;
 
       await interaction.update({
         components: founder
@@ -1522,7 +1683,9 @@ client.on(Events.InteractionCreate, async interaction => {
         '__**مع تحيات ادارة ساوث.**__'
       );
 
-      await sendPanel(interaction.channel, { embeds: [embed] });
+      await sendPanel(interaction.channel, {
+        embeds: [embed]
+      });
 
       await interaction.followUp({
         content: 'تم فك استلام التذكرة.',
@@ -1536,23 +1699,35 @@ client.on(Events.InteractionCreate, async interaction => {
     // تحويل تذكرة الفاوندرية
     // =====================================
 
-    if (interaction.isButton() && interaction.customId === 'founder_transfer') {
+    if (
+      interaction.isButton() &&
+      interaction.customId === 'founder_transfer'
+    ) {
       const data = getTicketData(interaction.channel);
 
       if (data.type !== 'founder') {
-        await safeReply(interaction, 'هذا الزر مخصص لتذاكر الفاوندرية فقط.');
+        await safeReply(
+          interaction,
+          'هذا الزر مخصص لتذاكر الفاوندرية فقط.'
+        );
         return;
       }
 
       if (interaction.channel.parentId !== FOUNDER_CATEGORY_ID) {
-        await safeReply(interaction, 'تم تحويل هذه التذكرة مسبقاً أو أنها ليست في كاتقوري الفاوندرية.');
+        await safeReply(
+          interaction,
+          'تم تحويل هذه التذكرة مسبقاً أو أنها ليست في كاتقوري الفاوندرية.'
+        );
         return;
       }
 
       const member = await getMember(interaction);
 
       if (!hasRole(member, FOUNDER_ROLE_ID)) {
-        await safeReply(interaction, 'تحويل التذكرة مخصص لرتبة الفاوندرية فقط.');
+        await safeReply(
+          interaction,
+          'تحويل التذكرة مخصص لرتبة الفاوندرية فقط.'
+        );
         return;
       }
 
@@ -1564,7 +1739,10 @@ client.on(Events.InteractionCreate, async interaction => {
       );
 
       await interaction.channel.permissionOverwrites.set([
-        { id: interaction.guild.id, deny: [PermissionFlagsBits.ViewChannel] },
+        {
+          id: interaction.guild.id,
+          deny: [PermissionFlagsBits.ViewChannel]
+        },
         {
           id: data.owner,
           allow: [
@@ -1595,7 +1773,10 @@ client.on(Events.InteractionCreate, async interaction => {
       ]);
 
       await interaction.message.edit({
-        components: founderTicketButtons(data.claimer !== '0', false)
+        components: founderTicketButtons(
+          data.claimer !== '0',
+          false
+        )
       });
 
       const embed = makePanelEmbed(
@@ -1603,7 +1784,10 @@ client.on(Events.InteractionCreate, async interaction => {
         '__**أصبحت التذكرة الآن مخصصة للمسؤولين، ولم تعد رتبة الفاوندرية قادرة على مشاهدتها.**__'
       );
 
-      await sendPanel(interaction.channel, { embeds: [embed] });
+      await sendPanel(interaction.channel, {
+        embeds: [embed]
+      });
+
       return;
     }
 
@@ -1611,16 +1795,25 @@ client.on(Events.InteractionCreate, async interaction => {
     // حذف تذكرة الفاوندرية
     // =====================================
 
-    if (interaction.isButton() && interaction.customId === 'founder_delete') {
+    if (
+      interaction.isButton() &&
+      interaction.customId === 'founder_delete'
+    ) {
       const data = getTicketData(interaction.channel);
 
       if (data.type !== 'founder') {
-        await safeReply(interaction, 'هذا الزر مخصص لتذاكر الفاوندرية فقط.');
+        await safeReply(
+          interaction,
+          'هذا الزر مخصص لتذاكر الفاوندرية فقط.'
+        );
         return;
       }
 
       if (!(await isTicketStaff(interaction, data))) {
-        await safeReply(interaction, 'حذف التذكرة مخصص لطاقم التذكرة الحالي فقط.');
+        await safeReply(
+          interaction,
+          'حذف التذكرة مخصص لطاقم التذكرة الحالي فقط.'
+        );
         return;
       }
 
@@ -1640,16 +1833,25 @@ client.on(Events.InteractionCreate, async interaction => {
     // إغلاق التذكرة
     // =====================================
 
-    if (interaction.isButton() && interaction.customId === 'support_close') {
+    if (
+      interaction.isButton() &&
+      interaction.customId === 'support_close'
+    ) {
       const data = getTicketData(interaction.channel);
 
       if (!(await isTicketStaff(interaction, data))) {
-        await safeReply(interaction, 'إغلاق التذكرة مخصص لطاقم التذكرة.');
+        await safeReply(
+          interaction,
+          'إغلاق التذكرة مخصص لطاقم التذكرة.'
+        );
         return;
       }
 
       if (data.status === 'closed') {
-        await safeReply(interaction, 'التذكرة مغلقة بالفعل.');
+        await safeReply(
+          interaction,
+          'التذكرة مغلقة بالفعل.'
+        );
         return;
       }
 
@@ -1663,24 +1865,36 @@ client.on(Events.InteractionCreate, async interaction => {
           ephemeral: true
         });
 
-        await interaction.channel.delete(`Ticket closed by ${interaction.user.tag}`);
+        await interaction.channel.delete(
+          `Ticket closed by ${interaction.user.tag}`
+        );
+
         return;
       }
 
       const config = TICKET_TYPES[data.type];
 
       if (!config?.reviewCategory) {
-        await safeReply(interaction, 'لا توجد فئة مراجعة محددة لهذا النوع من التذاكر.');
+        await safeReply(
+          interaction,
+          'لا توجد فئة مراجعة محددة لهذا النوع من التذاكر.'
+        );
         return;
       }
 
       data.status = 'closed';
 
       await interaction.channel.setParent(config.reviewCategory);
-      await interaction.channel.setTopic(makeTicketTopic(data));
+
+      await interaction.channel.setTopic(
+        makeTicketTopic(data)
+      );
 
       await interaction.channel.permissionOverwrites.set([
-        { id: interaction.guild.id, deny: [PermissionFlagsBits.ViewChannel] },
+        {
+          id: interaction.guild.id,
+          deny: [PermissionFlagsBits.ViewChannel]
+        },
         {
           id: REVIEW_ROLE_ID,
           allow: [
@@ -1700,7 +1914,9 @@ client.on(Events.InteractionCreate, async interaction => {
         }
       ]);
 
-      await interaction.update({ components: [] });
+      await interaction.update({
+        components: []
+      });
 
       const reviewEmbed = makePanelEmbed(
         '__**عزيزي الاداري يرجى تحديد اذا كان عمل الاداري سليم او غير سليم.**__'
@@ -1711,6 +1927,7 @@ client.on(Events.InteractionCreate, async interaction => {
           .setCustomId('support_eval_good')
           .setLabel('سليم')
           .setStyle(ButtonStyle.Success),
+
         new ButtonBuilder()
           .setCustomId('support_eval_bad')
           .setLabel('غير سليم')
@@ -1744,24 +1961,39 @@ client.on(Events.InteractionCreate, async interaction => {
       const data = getTicketData(interaction.channel);
 
       if (data.status !== 'closed') {
-        await safeReply(interaction, 'لا يمكن تقييم تذكرة مفتوحة.');
+        await safeReply(
+          interaction,
+          'لا يمكن تقييم تذكرة مفتوحة.'
+        );
         return;
       }
 
       if (!(await isReviewStaff(interaction))) {
-        await safeReply(interaction, 'التقييم مخصص لرتبة المراجعة فقط.');
+        await safeReply(
+          interaction,
+          'التقييم مخصص لرتبة المراجعة فقط.'
+        );
         return;
       }
 
       if (data.evaluation) {
-        await safeReply(interaction, 'تم تقييم هذه التذكرة مسبقاً.');
+        await safeReply(
+          interaction,
+          'تم تقييم هذه التذكرة مسبقاً.'
+        );
         return;
       }
 
-      const result = interaction.customId === 'support_eval_good' ? 'good' : 'bad';
+      const result =
+        interaction.customId === 'support_eval_good'
+          ? 'good'
+          : 'bad';
 
       data.evaluation = result;
-      await interaction.channel.setTopic(makeTicketTopic(data));
+
+      await interaction.channel.setTopic(
+        makeTicketTopic(data)
+      );
 
       await interaction.reply({
         content: result === 'good'
@@ -1776,7 +2008,10 @@ client.on(Events.InteractionCreate, async interaction => {
           : `__**تم تقييم عمل الإداري بأنه غير سليم بواسطة ${interaction.user}.**__`
       );
 
-      await sendPanel(interaction.channel, { embeds: [embed] });
+      await sendPanel(interaction.channel, {
+        embeds: [embed]
+      });
+
       return;
     }
 
@@ -1784,11 +2019,17 @@ client.on(Events.InteractionCreate, async interaction => {
     // حذف التذكرة المغلقة
     // =====================================
 
-    if (interaction.isButton() && interaction.customId === 'support_delete') {
+    if (
+      interaction.isButton() &&
+      interaction.customId === 'support_delete'
+    ) {
       const member = await getMember(interaction);
 
       if (!hasRole(member, DELETE_ROLE_ID)) {
-        await safeReply(interaction, 'ما عندك صلاحية حذف التذكرة.');
+        await safeReply(
+          interaction,
+          'ما عندك صلاحية حذف التذكرة.'
+        );
         return;
       }
 
@@ -1808,21 +2049,33 @@ client.on(Events.InteractionCreate, async interaction => {
     // قائمة التحكم بالتذكرة
     // =====================================
 
-    if (interaction.isStringSelectMenu() && interaction.customId === 'support_control') {
+    if (
+      interaction.isStringSelectMenu() &&
+      interaction.customId === 'support_control'
+    ) {
       if (!isManagedTicket(interaction.channel)) {
-        await safeReply(interaction, 'هذه القائمة تعمل داخل التذاكر فقط.');
+        await safeReply(
+          interaction,
+          'هذه القائمة تعمل داخل التذاكر فقط.'
+        );
         return;
       }
 
       const data = getTicketData(interaction.channel);
 
       if (!(await isTicketStaff(interaction, data))) {
-        await safeReply(interaction, 'هذه القائمة مخصصة لطاقم التذكرة فقط.');
+        await safeReply(
+          interaction,
+          'هذه القائمة مخصصة لطاقم التذكرة فقط.'
+        );
         return;
       }
 
       if (data.status !== 'open') {
-        await safeReply(interaction, 'لا يمكن استخدام التحكم في تذكرة مغلقة.');
+        await safeReply(
+          interaction,
+          'لا يمكن استخدام التحكم في تذكرة مغلقة.'
+        );
         return;
       }
 
@@ -1832,11 +2085,13 @@ client.on(Events.InteractionCreate, async interaction => {
         const modal = twitterModal(
           'support_rename_modal',
           'تغيير اسم التذكرة',
-          [{
-            id: 'new_ticket_name',
-            label: 'اكتب اسم التذكرة الجديد',
-            max: 90
-          }]
+          [
+            {
+              id: 'new_ticket_name',
+              label: 'اكتب اسم التذكرة الجديد',
+              max: 90
+            }
+          ]
         );
 
         await interaction.showModal(modal);
@@ -1852,7 +2107,9 @@ client.on(Events.InteractionCreate, async interaction => {
 
         await interaction.reply({
           content: 'اختر العضو الذي تريد إضافته إلى التذكرة:',
-          components: [new ActionRowBuilder().addComponents(userMenu)],
+          components: [
+            new ActionRowBuilder().addComponents(userMenu)
+          ],
           ephemeral: true
         });
 
@@ -1861,13 +2118,18 @@ client.on(Events.InteractionCreate, async interaction => {
 
       if (selected === 'call_member') {
         if (!data.owner) {
-          await safeReply(interaction, 'لم أستطع تحديد صاحب التذكرة.');
+          await safeReply(
+            interaction,
+            'لم أستطع تحديد صاحب التذكرة.'
+          );
           return;
         }
 
         await interaction.reply({
           content: `نرجو منك الحضور إلى تذكرتك <@${data.owner}>`,
-          allowedMentions: { users: [data.owner] }
+          allowedMentions: {
+            users: [data.owner]
+          }
         });
 
         return;
@@ -1878,21 +2140,33 @@ client.on(Events.InteractionCreate, async interaction => {
     // إضافة عضو للتذكرة
     // =====================================
 
-    if (interaction.isUserSelectMenu() && interaction.customId === 'support_add_member') {
+    if (
+      interaction.isUserSelectMenu() &&
+      interaction.customId === 'support_add_member'
+    ) {
       if (!isManagedTicket(interaction.channel)) {
-        await safeReply(interaction, 'هذا الأمر يعمل داخل التذاكر فقط.');
+        await safeReply(
+          interaction,
+          'هذا الأمر يعمل داخل التذاكر فقط.'
+        );
         return;
       }
 
       const data = getTicketData(interaction.channel);
 
       if (!(await isTicketStaff(interaction, data))) {
-        await safeReply(interaction, 'ما عندك صلاحية إضافة أعضاء لهذه التذكرة.');
+        await safeReply(
+          interaction,
+          'ما عندك صلاحية إضافة أعضاء لهذه التذكرة.'
+        );
         return;
       }
 
       if (data.status !== 'open') {
-        await safeReply(interaction, 'لا يمكن إضافة عضو إلى تذكرة مغلقة.');
+        await safeReply(
+          interaction,
+          'لا يمكن إضافة عضو إلى تذكرة مغلقة.'
+        );
         return;
       }
 
@@ -1914,7 +2188,10 @@ client.on(Events.InteractionCreate, async interaction => {
         `__**تمت إضافة <@${userId}> إلى التذكرة.**__`
       );
 
-      await sendPanel(interaction.channel, { embeds: [embed] });
+      await sendPanel(interaction.channel, {
+        embeds: [embed]
+      });
+
       return;
     }
 
@@ -1922,21 +2199,33 @@ client.on(Events.InteractionCreate, async interaction => {
     // تغيير اسم التذكرة
     // =====================================
 
-    if (interaction.isModalSubmit() && interaction.customId === 'support_rename_modal') {
+    if (
+      interaction.isModalSubmit() &&
+      interaction.customId === 'support_rename_modal'
+    ) {
       if (!isManagedTicket(interaction.channel)) {
-        await safeReply(interaction, 'هذا النموذج يعمل داخل التذاكر فقط.');
+        await safeReply(
+          interaction,
+          'هذا النموذج يعمل داخل التذاكر فقط.'
+        );
         return;
       }
 
       const data = getTicketData(interaction.channel);
 
       if (!(await isTicketStaff(interaction, data))) {
-        await safeReply(interaction, 'ما عندك صلاحية تغيير اسم هذه التذكرة.');
+        await safeReply(
+          interaction,
+          'ما عندك صلاحية تغيير اسم هذه التذكرة.'
+        );
         return;
       }
 
       if (data.status !== 'open') {
-        await safeReply(interaction, 'لا يمكن تغيير اسم تذكرة مغلقة.');
+        await safeReply(
+          interaction,
+          'لا يمكن تغيير اسم تذكرة مغلقة.'
+        );
         return;
       }
 
@@ -1950,12 +2239,20 @@ client.on(Events.InteractionCreate, async interaction => {
         .slice(0, 90);
 
       if (!newName) {
-        await safeReply(interaction, 'اكتب اسماً صحيحاً للتذكرة.');
+        await safeReply(
+          interaction,
+          'اكتب اسماً صحيحاً للتذكرة.'
+        );
         return;
       }
 
       await interaction.channel.setName(newName);
-      await safeReply(interaction, `تم تغيير اسم التذكرة إلى **${newName}**.`);
+
+      await safeReply(
+        interaction,
+        `تم تغيير اسم التذكرة إلى **${newName}**.`
+      );
+
       return;
     }
 
@@ -1963,116 +2260,215 @@ client.on(Events.InteractionCreate, async interaction => {
     // تويتر: القائمة الرئيسية
     // =====================================
 
-    if (interaction.isStringSelectMenu() && interaction.customId === 'twitter_menu') {
+    if (
+      interaction.isStringSelectMenu() &&
+      interaction.customId === 'twitter_menu'
+    ) {
       const selected = interaction.values[0];
       const accounts = getUserAccounts(interaction.user.id);
       const active = getActiveAccount(interaction.user.id);
 
       if (selected === 'create') {
-        const member = await interaction.guild.members.fetch(interaction.user.id);
-        const unlimited = TWITTER_MEMBERSHIP_ROLES.some(role => hasRole(member, role));
+        const member = await interaction.guild.members.fetch(
+          interaction.user.id
+        );
+
+        const unlimited = TWITTER_MEMBERSHIP_ROLES.some(
+          role => hasRole(member, role)
+        );
 
         if (!unlimited && accounts.length >= 2) {
-          await safeReply(interaction, 'وصلت للحد الأقصى، تقدر تنشئ حسابين فقط بدون عضوية.');
+          await safeReply(
+            interaction,
+            'وصلت للحد الأقصى، تقدر تنشئ حسابين فقط بدون عضوية.'
+          );
           return;
         }
 
-        await interaction.showModal(twitterModal(
-          'twitter_create',
-          'إنشاء حساب تويتر',
-          [
-            { id: 'username', label: 'اسم المستخدم بدون @', max: 20 },
-            { id: 'display', label: 'الاسم الظاهر', max: 32 },
-            { id: 'password', label: 'كلمة المرور', max: 64 },
-            { id: 'bio', label: 'النبذة التعريفية', max: 160, required: false, paragraph: true }
-          ]
-        ));
+        await interaction.showModal(
+          twitterModal(
+            'twitter_create',
+            'إنشاء حساب تويتر',
+            [
+              {
+                id: 'username',
+                label: 'اسم المستخدم بدون @',
+                max: 20
+              },
+              {
+                id: 'display',
+                label: 'الاسم الظاهر',
+                max: 32
+              },
+              {
+                id: 'password',
+                label: 'كلمة المرور',
+                max: 64
+              },
+              {
+                id: 'bio',
+                label: 'النبذة التعريفية',
+                max: 160,
+                required: false,
+                paragraph: true
+              }
+            ]
+          )
+        );
 
         return;
       }
 
       if (selected === 'login') {
-        await interaction.showModal(twitterModal(
-          'twitter_login',
-          'تسجيل دخول تويتر',
-          [
-            { id: 'username', label: 'اسم المستخدم', max: 20 },
-            { id: 'password', label: 'كلمة المرور', max: 64 }
-          ]
-        ));
+        await interaction.showModal(
+          twitterModal(
+            'twitter_login',
+            'تسجيل دخول تويتر',
+            [
+              {
+                id: 'username',
+                label: 'اسم المستخدم',
+                max: 20
+              },
+              {
+                id: 'password',
+                label: 'كلمة المرور',
+                max: 64
+              }
+            ]
+          )
+        );
 
         return;
       }
 
       if (selected === 'advertise') {
-        await safeReply(interaction, 'ميزة الإعلان التجاري ستكون متاحة قريباً.');
+        await safeReply(
+          interaction,
+          'ميزة الإعلان التجاري ستكون متاحة قريباً.'
+        );
         return;
       }
 
       if (selected === 'profile') {
         if (!active) {
-          await safeReply(interaction, 'سجل دخولك إلى حساب تويتر أولاً.');
+          await safeReply(
+            interaction,
+            'سجل دخولك إلى حساب تويتر أولاً.'
+          );
           return;
         }
 
-        const followers = twitterData.follows.filter(item => item.following === active.id).length;
-        const following = twitterData.follows.filter(item => item.follower === active.id).length;
+        const followers = twitterData.follows.filter(
+          item => item.following === active.id
+        ).length;
+
+        const following = twitterData.follows.filter(
+          item => item.follower === active.id
+        ).length;
 
         const embed = twitterEmbed(
-          `**الاسم:** ${active.displayName}\n` +
-          `**المستخدم:** @${active.username}\n` +
-          `**النبذة:** ${active.bio || 'لا توجد نبذة'}\n\n` +
-          `**المتابعون:** ${followers}\n` +
-          `**يتابع:** ${following}\n` +
-          `**التغريدات:** ${twitterData.tweets.filter(t => t.accountId === active.id).length}`,
-          'الملف الشخصي'
+          `__**الاسم:**__ ${active.displayName}\n` +
+          `__**المستخدم:**__ @${active.username}\n` +
+          `__**النبذة:**__ ${active.bio || 'لا توجد نبذة'}\n\n` +
+          `__**المتابعون:**__ ${followers}\n` +
+          `__**يتابع:**__ ${following}\n` +
+          `__**التغريدات:**__ ${twitterData.tweets.filter(t => t.accountId === active.id).length}`,
+          '__**الملف الشخصي**__'
         );
 
-        await interaction.reply({ embeds: [embed], ephemeral: true });
+        await interaction.reply({
+          embeds: [embed],
+          ephemeral: true
+        });
+
         return;
       }
 
       if (selected === 'edit_profile') {
         if (!active) {
-          await safeReply(interaction, 'سجل دخولك أولاً.');
+          await safeReply(
+            interaction,
+            'سجل دخولك أولاً.'
+          );
           return;
         }
 
-        await interaction.showModal(twitterModal(
-          'twitter_edit_profile',
-          'تعديل البروفايل',
-          [
-            { id: 'display', label: 'الاسم الظاهر', max: 32 },
-            { id: 'bio', label: 'النبذة التعريفية', max: 160, required: false, paragraph: true },
-            { id: 'avatar', label: 'رابط الصورة HTTPS (اختياري)', max: 300, required: false }
-          ]
-        ));
+        await interaction.showModal(
+          twitterModal(
+            'twitter_edit_profile',
+            'تعديل البروفايل',
+            [
+              {
+                id: 'display',
+                label: 'الاسم الظاهر',
+                max: 32
+              },
+              {
+                id: 'bio',
+                label: 'النبذة التعريفية',
+                max: 160,
+                required: false,
+                paragraph: true
+              },
+              {
+                id: 'avatar',
+                label: 'رابط الصورة HTTPS (اختياري)',
+                max: 300,
+                required: false
+              }
+            ]
+          )
+        );
 
         return;
       }
 
       if (selected === 'tweet') {
         if (!active) {
-          await safeReply(interaction, 'سجل دخولك أولاً.');
+          await safeReply(
+            interaction,
+            'سجل دخولك أولاً.'
+          );
           return;
         }
 
-        await interaction.showModal(twitterModal(
-          'twitter_tweet',
-          'نشر تغريدة',
-          [
-            { id: 'content', label: 'محتوى التغريدة (280 حرف)', max: 280, paragraph: true },
-            { id: 'image', label: 'رابط صورة HTTPS (اختياري)', max: 300, required: false },
-            { id: 'poll', label: 'خيارات الاستطلاع مفصولة بعلامة | (اختياري)', max: 300, required: false }
-          ]
-        ));
+        await interaction.showModal(
+          twitterModal(
+            'twitter_tweet',
+            'نشر تغريدة',
+            [
+              {
+                id: 'content',
+                label: 'محتوى التغريدة (280 حرف)',
+                max: 280,
+                paragraph: true
+              },
+              {
+                id: 'image',
+                label: 'رابط صورة HTTPS (اختياري)',
+                max: 300,
+                required: false
+              },
+              {
+                id: 'poll',
+                label: 'خيارات الاستطلاع مفصولة بعلامة | (اختياري)',
+                max: 300,
+                required: false
+              }
+            ]
+          )
+        );
 
         return;
       }
 
       if (selected === 'my_tweets') {
         if (!active) {
-          await safeReply(interaction, 'سجل دخولك أولاً.');
+          await safeReply(
+            interaction,
+            'سجل دخولك أولاً.'
+          );
           return;
         }
 
@@ -2082,16 +2478,21 @@ client.on(Events.InteractionCreate, async interaction => {
           .reverse();
 
         if (!mine.length) {
-          await safeReply(interaction, 'ما عندك تغريدات حتى الآن.');
+          await safeReply(
+            interaction,
+            'ما عندك تغريدات حتى الآن.'
+          );
           return;
         }
 
         const description = mine.map((tweet, index) =>
-          `**${index + 1}.** ${tweet.content.slice(0, 150)}\n❤️ ${tweet.likes.length} إعجاب`
+          `__**${index + 1}.**__ ${tweet.content.slice(0, 150)}\n__**❤️ ${tweet.likes.length} إعجاب**__`
         ).join('\n\n');
 
         await interaction.reply({
-          embeds: [twitterEmbed(description, 'آخر تغريداتي')],
+          embeds: [
+            twitterEmbed(description, '__**آخر تغريداتي**__')
+          ],
           ephemeral: true
         });
 
@@ -2100,7 +2501,10 @@ client.on(Events.InteractionCreate, async interaction => {
 
       if (selected === 'notifications') {
         if (!active) {
-          await safeReply(interaction, 'سجل دخولك أولاً.');
+          await safeReply(
+            interaction,
+            'سجل دخولك أولاً.'
+          );
           return;
         }
 
@@ -2110,18 +2514,24 @@ client.on(Events.InteractionCreate, async interaction => {
           .reverse();
 
         if (!notifications.length) {
-          await safeReply(interaction, 'ما عندك إشعارات حالياً.');
+          await safeReply(
+            interaction,
+            'ما عندك إشعارات حالياً.'
+          );
           return;
         }
 
-        for (const item of notifications) item.read = true;
+        for (const item of notifications) {
+          item.read = true;
+        }
+
         await saveTwitter();
 
         await interaction.reply({
           embeds: [
             twitterEmbed(
               notifications.map(item => `• ${item.text}`).join('\n'),
-              'إشعارات تويتر'
+              '__**إشعارات تويتر**__'
             )
           ],
           ephemeral: true
@@ -2131,11 +2541,19 @@ client.on(Events.InteractionCreate, async interaction => {
       }
 
       if (selected === 'search') {
-        await interaction.showModal(twitterModal(
-          'twitter_search',
-          'البحث في تويتر',
-          [{ id: 'query', label: 'اكتب كلمة البحث', max: 100 }]
-        ));
+        await interaction.showModal(
+          twitterModal(
+            'twitter_search',
+            'البحث في تويتر',
+            [
+              {
+                id: 'query',
+                label: 'اكتب كلمة البحث',
+                max: 100
+              }
+            ]
+          )
+        );
 
         return;
       }
@@ -2146,17 +2564,28 @@ client.on(Events.InteractionCreate, async interaction => {
           .slice(0, 5);
 
         if (!popular.length) {
-          await safeReply(interaction, 'لا توجد تغريدات في الاستكشاف حالياً.');
+          await safeReply(
+            interaction,
+            'لا توجد تغريدات في الاستكشاف حالياً.'
+          );
           return;
         }
 
         const description = popular.map((tweet, index) => {
           const account = getAccount(tweet.accountId);
-          return `**${index + 1}. ${account ? account.displayName : 'حساب محذوف'}**\n${tweet.content.slice(0, 180)}\n❤️ ${tweet.likes.length}`;
+
+          return `__**${index + 1}. ${account ? account.displayName : 'حساب محذوف'}**__\n` +
+            `${tweet.content.slice(0, 180)}\n` +
+            `__**❤️ ${tweet.likes.length}**__`;
         }).join('\n\n');
 
         await interaction.reply({
-          embeds: [twitterEmbed(description, '🔥 الاستكشاف والترند')],
+          embeds: [
+            twitterEmbed(
+              description,
+              '__**🔥 الاستكشاف والترند**__'
+            )
+          ],
           ephemeral: true
         });
 
@@ -2165,7 +2594,10 @@ client.on(Events.InteractionCreate, async interaction => {
 
       if (selected === 'settings') {
         if (!active) {
-          await safeReply(interaction, 'سجل دخولك أولاً.');
+          await safeReply(
+            interaction,
+            'سجل دخولك أولاً.'
+          );
           return;
         }
 
@@ -2174,10 +2606,12 @@ client.on(Events.InteractionCreate, async interaction => {
             .setCustomId('twitter_switch')
             .setLabel('تبديل الحساب')
             .setStyle(ButtonStyle.Primary),
+
           new ButtonBuilder()
             .setCustomId('twitter_password')
             .setLabel('تغيير كلمة المرور')
             .setStyle(ButtonStyle.Secondary),
+
           new ButtonBuilder()
             .setCustomId('twitter_delete')
             .setLabel('حذف الحساب')
@@ -2195,13 +2629,21 @@ client.on(Events.InteractionCreate, async interaction => {
 
       if (selected === 'logout') {
         if (!active) {
-          await safeReply(interaction, 'ما عندك حساب مسجل دخوله.');
+          await safeReply(
+            interaction,
+            'ما عندك حساب مسجل دخوله.'
+          );
           return;
         }
 
         active.active = false;
         await saveTwitter();
-        await safeReply(interaction, 'تم تسجيل الخروج من حساب تويتر.');
+
+        await safeReply(
+          interaction,
+          'تم تسجيل الخروج من حساب تويتر.'
+        );
+
         return;
       }
     }
@@ -2210,35 +2652,70 @@ client.on(Events.InteractionCreate, async interaction => {
     // تويتر: إنشاء حساب
     // =====================================
 
-    if (interaction.isModalSubmit() && interaction.customId === 'twitter_create') {
-      const username = interaction.fields.getTextInputValue('username')
-        .trim().toLowerCase().replace(/[^a-z0-9_]/g, '');
+    if (
+      interaction.isModalSubmit() &&
+      interaction.customId === 'twitter_create'
+    ) {
+      const username = interaction.fields
+        .getTextInputValue('username')
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9_]/g, '');
 
-      const displayName = interaction.fields.getTextInputValue('display').trim();
-      const password = interaction.fields.getTextInputValue('password');
-      const bio = interaction.fields.getTextInputValue('bio').trim();
+      const displayName = interaction.fields
+        .getTextInputValue('display')
+        .trim();
+
+      const password = interaction.fields
+        .getTextInputValue('password');
+
+      const bio = interaction.fields
+        .getTextInputValue('bio')
+        .trim();
 
       if (username.length < 3 || username.length > 20) {
-        await safeReply(interaction, 'اسم المستخدم يجب أن يكون من 3 إلى 20 حرفًا إنجليزيًا أو رقمًا أو _.');
+        await safeReply(
+          interaction,
+          'اسم المستخدم يجب أن يكون من 3 إلى 20 حرفًا إنجليزيًا أو رقمًا أو _.'
+        );
         return;
       }
 
       if (displayName.length < 1 || password.length < 6) {
-        await safeReply(interaction, 'تأكد من كتابة الاسم، وكلمة مرور لا تقل عن 6 أحرف.');
+        await safeReply(
+          interaction,
+          'تأكد من كتابة الاسم، وكلمة مرور لا تقل عن 6 أحرف.'
+        );
         return;
       }
 
-      if (twitterData.accounts.some(account => account.username === username)) {
-        await safeReply(interaction, 'اسم المستخدم محجوز، اختر اسمًا آخر.');
+      if (
+        twitterData.accounts.some(
+          account => account.username === username
+        )
+      ) {
+        await safeReply(
+          interaction,
+          'اسم المستخدم محجوز، اختر اسمًا آخر.'
+        );
         return;
       }
 
-      const member = await interaction.guild.members.fetch(interaction.user.id);
-      const unlimited = TWITTER_MEMBERSHIP_ROLES.some(role => hasRole(member, role));
+      const member = await interaction.guild.members.fetch(
+        interaction.user.id
+      );
+
+      const unlimited = TWITTER_MEMBERSHIP_ROLES.some(
+        role => hasRole(member, role)
+      );
+
       const currentAccounts = getUserAccounts(interaction.user.id);
 
       if (!unlimited && currentAccounts.length >= 2) {
-        await safeReply(interaction, 'وصلت للحد الأقصى وهو حسابان.');
+        await safeReply(
+          interaction,
+          'وصلت للحد الأقصى وهو حسابان.'
+        );
         return;
       }
 
@@ -2257,7 +2734,9 @@ client.on(Events.InteractionCreate, async interaction => {
         createdAt: Date.now()
       };
 
-      for (const old of currentAccounts) old.active = false;
+      for (const old of currentAccounts) {
+        old.active = false;
+      }
 
       twitterData.accounts.push(account);
       await saveTwitter();
@@ -2274,19 +2753,44 @@ client.on(Events.InteractionCreate, async interaction => {
     // تويتر: تسجيل الدخول
     // =====================================
 
-    if (interaction.isModalSubmit() && interaction.customId === 'twitter_login') {
-      const username = interaction.fields.getTextInputValue('username').trim().toLowerCase();
-      const password = interaction.fields.getTextInputValue('password');
+    if (
+      interaction.isModalSubmit() &&
+      interaction.customId === 'twitter_login'
+    ) {
+      const username = interaction.fields
+        .getTextInputValue('username')
+        .trim()
+        .toLowerCase();
 
-      const account = twitterData.accounts.find(item => item.username === username);
+      const password = interaction.fields
+        .getTextInputValue('password');
 
-      if (!account || account.ownerId !== interaction.user.id || !verifyPassword(password, account)) {
-        await safeReply(interaction, 'بيانات الدخول غير صحيحة أو الحساب لا يتبع لحسابك في ديسكورد.');
+      const account = twitterData.accounts.find(
+        item => item.username === username
+      );
+
+      if (
+        !account ||
+        account.ownerId !== interaction.user.id ||
+        !verifyPassword(password, account)
+      ) {
+        await safeReply(
+          interaction,
+          'بيانات الدخول غير صحيحة أو الحساب لا يتبع لحسابك في ديسكورد.'
+        );
         return;
       }
 
-      await setActiveAccount(interaction.user.id, account.id);
-      await safeReply(interaction, `تم تسجيل الدخول بنجاح إلى **@${account.username}**.`);
+      await setActiveAccount(
+        interaction.user.id,
+        account.id
+      );
+
+      await safeReply(
+        interaction,
+        `تم تسجيل الدخول بنجاح إلى **@${account.username}**.`
+      );
+
       return;
     }
 
@@ -2294,34 +2798,62 @@ client.on(Events.InteractionCreate, async interaction => {
     // تويتر: تعديل الملف الشخصي
     // =====================================
 
-    if (interaction.isModalSubmit() && interaction.customId === 'twitter_edit_profile') {
+    if (
+      interaction.isModalSubmit() &&
+      interaction.customId === 'twitter_edit_profile'
+    ) {
       const active = getActiveAccount(interaction.user.id);
 
       if (!active) {
-        await safeReply(interaction, 'سجل دخولك أولاً.');
+        await safeReply(
+          interaction,
+          'سجل دخولك أولاً.'
+        );
         return;
       }
 
-      const display = interaction.fields.getTextInputValue('display').trim();
-      const bio = interaction.fields.getTextInputValue('bio').trim();
-      const avatar = interaction.fields.getTextInputValue('avatar').trim();
+      const display = interaction.fields
+        .getTextInputValue('display')
+        .trim();
+
+      const bio = interaction.fields
+        .getTextInputValue('bio')
+        .trim();
+
+      const avatar = interaction.fields
+        .getTextInputValue('avatar')
+        .trim();
 
       if (avatar && !/^https:\/\//i.test(avatar)) {
-        await safeReply(interaction, 'رابط الصورة يجب أن يبدأ بـ https://');
+        await safeReply(
+          interaction,
+          'رابط الصورة يجب أن يبدأ بـ https://'
+        );
         return;
       }
 
       if (!display) {
-        await safeReply(interaction, 'اكتب اسمًا ظاهرًا صحيحًا.');
+        await safeReply(
+          interaction,
+          'اكتب اسمًا ظاهرًا صحيحًا.'
+        );
         return;
       }
 
       active.displayName = display;
       active.bio = bio;
-      if (avatar) active.avatar = avatar;
+
+      if (avatar) {
+        active.avatar = avatar;
+      }
 
       await saveTwitter();
-      await safeReply(interaction, 'تم تحديث البروفايل بنجاح.');
+
+      await safeReply(
+        interaction,
+        'تم تحديث البروفايل بنجاح.'
+      );
+
       return;
     }
 
@@ -2329,47 +2861,81 @@ client.on(Events.InteractionCreate, async interaction => {
     // تويتر: نشر تغريدة
     // =====================================
 
-    if (interaction.isModalSubmit() && interaction.customId === 'twitter_tweet') {
+    if (
+      interaction.isModalSubmit() &&
+      interaction.customId === 'twitter_tweet'
+    ) {
       const active = getActiveAccount(interaction.user.id);
 
       if (!active) {
-        await safeReply(interaction, 'سجل دخولك أولاً.');
+        await safeReply(
+          interaction,
+          'سجل دخولك أولاً.'
+        );
         return;
       }
 
-      const content = interaction.fields.getTextInputValue('content').trim();
-      const image = interaction.fields.getTextInputValue('image').trim();
-      const pollText = interaction.fields.getTextInputValue('poll').trim();
+      const content = interaction.fields
+        .getTextInputValue('content')
+        .trim();
+
+      const image = interaction.fields
+        .getTextInputValue('image')
+        .trim();
+
+      const pollText = interaction.fields
+        .getTextInputValue('poll')
+        .trim();
 
       if (!content) {
-        await safeReply(interaction, 'لا يمكن نشر تغريدة فارغة.');
+        await safeReply(
+          interaction,
+          'لا يمكن نشر تغريدة فارغة.'
+        );
         return;
       }
 
       if (image && !/^https:\/\//i.test(image)) {
-        await safeReply(interaction, 'رابط الصورة يجب أن يبدأ بـ https://');
+        await safeReply(
+          interaction,
+          'رابط الصورة يجب أن يبدأ بـ https://'
+        );
         return;
       }
 
       let poll = null;
 
       if (pollText) {
-        const options = pollText.split('|').map(item => item.trim()).filter(Boolean);
+        const options = pollText
+          .split('|')
+          .map(item => item.trim())
+          .filter(Boolean);
 
         if (options.length < 2 || options.length > 4) {
-          await safeReply(interaction, 'الاستطلاع يجب أن يحتوي على خيارين إلى أربعة خيارات مفصولة بعلامة |');
+          await safeReply(
+            interaction,
+            'الاستطلاع يجب أن يحتوي على خيارين إلى أربعة خيارات مفصولة بعلامة |'
+          );
           return;
         }
 
         if (options.some(option => option.length > 80)) {
-          await safeReply(interaction, 'كل خيار في الاستطلاع يجب ألا يتجاوز 80 حرفًا.');
+          await safeReply(
+            interaction,
+            'كل خيار في الاستطلاع يجب ألا يتجاوز 80 حرفًا.'
+          );
           return;
         }
 
-        poll = { options, votes: [] };
+        poll = {
+          options,
+          votes: []
+        };
       }
 
-      await interaction.deferReply({ ephemeral: true });
+      await interaction.deferReply({
+        ephemeral: true
+      });
 
       const tweet = {
         id: makeTwitterId(),
@@ -2388,9 +2954,15 @@ client.on(Events.InteractionCreate, async interaction => {
 
       try {
         const sent = await sendTweet(tweet);
-        await interaction.editReply(`تم نشر تغريدتك بنجاح: ${sent.url}`);
+
+        await interaction.editReply(
+          `تم نشر تغريدتك بنجاح: ${sent.url}`
+        );
       } catch (error) {
-        twitterData.tweets = twitterData.tweets.filter(item => item.id !== tweet.id);
+        twitterData.tweets = twitterData.tweets.filter(
+          item => item.id !== tweet.id
+        );
+
         await saveTwitter();
         throw error;
       }
@@ -2402,12 +2974,19 @@ client.on(Events.InteractionCreate, async interaction => {
     // تويتر: البحث
     // =====================================
 
-    if (interaction.isModalSubmit() && interaction.customId === 'twitter_search') {
-      const query = interaction.fields.getTextInputValue('query').trim().toLowerCase();
+    if (
+      interaction.isModalSubmit() &&
+      interaction.customId === 'twitter_search'
+    ) {
+      const query = interaction.fields
+        .getTextInputValue('query')
+        .trim()
+        .toLowerCase();
 
       const results = twitterData.tweets
         .filter(tweet => {
           const account = getAccount(tweet.accountId);
+
           return tweet.content.toLowerCase().includes(query) ||
             account?.username.toLowerCase().includes(query) ||
             account?.displayName.toLowerCase().includes(query);
@@ -2416,17 +2995,28 @@ client.on(Events.InteractionCreate, async interaction => {
         .reverse();
 
       if (!results.length) {
-        await safeReply(interaction, 'لم يتم العثور على نتائج.');
+        await safeReply(
+          interaction,
+          'لم يتم العثور على نتائج.'
+        );
         return;
       }
 
       const description = results.map(tweet => {
         const account = getAccount(tweet.accountId);
-        return `**${account ? account.displayName : 'حساب محذوف'}**\n${tweet.content.slice(0, 180)}\n❤️ ${tweet.likes.length}`;
+
+        return `__**${account ? account.displayName : 'حساب محذوف'}**__\n` +
+          `${tweet.content.slice(0, 180)}\n` +
+          `__**❤️ ${tweet.likes.length}**__`;
       }).join('\n\n');
 
       await interaction.reply({
-        embeds: [twitterEmbed(description, `نتائج البحث: ${query}`)],
+        embeds: [
+          twitterEmbed(
+            description,
+            `__**نتائج البحث: ${query}**__`
+          )
+        ],
         ephemeral: true
       });
 
@@ -2437,29 +3027,51 @@ client.on(Events.InteractionCreate, async interaction => {
     // تويتر: الإعجاب
     // =====================================
 
-    if (interaction.isButton() && interaction.customId.startsWith('tw_like_')) {
-      const tweetId = interaction.customId.replace('tw_like_', '');
-      const tweet = twitterData.tweets.find(item => item.id === tweetId);
+    if (
+      interaction.isButton() &&
+      interaction.customId.startsWith('tw_like_')
+    ) {
+      const tweetId = interaction.customId.replace(
+        'tw_like_',
+        ''
+      );
+
+      const tweet = twitterData.tweets.find(
+        item => item.id === tweetId
+      );
 
       if (!tweet) {
-        await safeReply(interaction, 'هذه التغريدة غير موجودة.');
+        await safeReply(
+          interaction,
+          'هذه التغريدة غير موجودة.'
+        );
         return;
       }
 
       const active = getActiveAccount(interaction.user.id);
 
       if (!active) {
-        await safeReply(interaction, 'سجل دخولك إلى تويتر أولاً.');
+        await safeReply(
+          interaction,
+          'سجل دخولك إلى تويتر أولاً.'
+        );
         return;
       }
 
       if (tweet.likes.includes(active.id)) {
-        tweet.likes = tweet.likes.filter(id => id !== active.id);
-        await safeReply(interaction, 'تم إزالة إعجابك.');
+        tweet.likes = tweet.likes.filter(
+          id => id !== active.id
+        );
+
+        await safeReply(
+          interaction,
+          'تم إزالة إعجابك.'
+        );
       } else {
         tweet.likes.push(active.id);
 
         const author = getAccount(tweet.accountId);
+
         if (author && author.id !== active.id) {
           await addTwitterNotification(
             author.id,
@@ -2467,11 +3079,15 @@ client.on(Events.InteractionCreate, async interaction => {
           );
         }
 
-        await safeReply(interaction, 'تم تسجيل إعجابك.');
+        await safeReply(
+          interaction,
+          'تم تسجيل إعجابك.'
+        );
       }
 
       await saveTwitter();
       await refreshTweet(tweet);
+
       return;
     }
 
@@ -2479,44 +3095,84 @@ client.on(Events.InteractionCreate, async interaction => {
     // تويتر: الرد على تغريدة
     // =====================================
 
-    if (interaction.isButton() && interaction.customId.startsWith('tw_reply_')) {
-      const tweetId = interaction.customId.replace('tw_reply_', '');
-      const tweet = twitterData.tweets.find(item => item.id === tweetId);
+    if (
+      interaction.isButton() &&
+      interaction.customId.startsWith('tw_reply_')
+    ) {
+      const tweetId = interaction.customId.replace(
+        'tw_reply_',
+        ''
+      );
+
+      const tweet = twitterData.tweets.find(
+        item => item.id === tweetId
+      );
 
       if (!tweet) {
-        await safeReply(interaction, 'هذه التغريدة غير موجودة.');
+        await safeReply(
+          interaction,
+          'هذه التغريدة غير موجودة.'
+        );
         return;
       }
 
       if (!getActiveAccount(interaction.user.id)) {
-        await safeReply(interaction, 'سجل دخولك إلى تويتر أولاً.');
+        await safeReply(
+          interaction,
+          'سجل دخولك إلى تويتر أولاً.'
+        );
         return;
       }
 
       const modal = twitterModal(
         `twitter_reply_${tweetId}`,
         'الرد على التغريدة',
-        [{ id: 'reply', label: 'اكتب ردك', max: 280, paragraph: true }]
+        [
+          {
+            id: 'reply',
+            label: 'اكتب ردك',
+            max: 280,
+            paragraph: true
+          }
+        ]
       );
 
       await interaction.showModal(modal);
       return;
     }
 
-    if (interaction.isModalSubmit() && interaction.customId.startsWith('twitter_reply_')) {
-      const tweetId = interaction.customId.replace('twitter_reply_', '');
-      const tweet = twitterData.tweets.find(item => item.id === tweetId);
+    if (
+      interaction.isModalSubmit() &&
+      interaction.customId.startsWith('twitter_reply_')
+    ) {
+      const tweetId = interaction.customId.replace(
+        'twitter_reply_',
+        ''
+      );
+
+      const tweet = twitterData.tweets.find(
+        item => item.id === tweetId
+      );
+
       const active = getActiveAccount(interaction.user.id);
 
       if (!tweet || !active) {
-        await safeReply(interaction, 'التغريدة غير موجودة أو لم تسجل الدخول.');
+        await safeReply(
+          interaction,
+          'التغريدة غير موجودة أو لم تسجل الدخول.'
+        );
         return;
       }
 
-      const reply = interaction.fields.getTextInputValue('reply').trim();
+      const reply = interaction.fields
+        .getTextInputValue('reply')
+        .trim();
 
       if (!reply) {
-        await safeReply(interaction, 'اكتب الرد أولاً.');
+        await safeReply(
+          interaction,
+          'اكتب الرد أولاً.'
+        );
         return;
       }
 
@@ -2538,7 +3194,11 @@ client.on(Events.InteractionCreate, async interaction => {
 
       await saveTwitter();
 
-      await safeReply(interaction, 'تم نشر ردك بنجاح.');
+      await safeReply(
+        interaction,
+        'تم نشر ردك بنجاح.'
+      );
+
       return;
     }
 
@@ -2546,19 +3206,34 @@ client.on(Events.InteractionCreate, async interaction => {
     // تويتر: التصويت وتغيير التصويت
     // =====================================
 
-    if (interaction.isButton() && interaction.customId.startsWith('tw_vote_')) {
-      const tweetId = interaction.customId.replace('tw_vote_', '');
-      const tweet = twitterData.tweets.find(item => item.id === tweetId);
+    if (
+      interaction.isButton() &&
+      interaction.customId.startsWith('tw_vote_')
+    ) {
+      const tweetId = interaction.customId.replace(
+        'tw_vote_',
+        ''
+      );
+
+      const tweet = twitterData.tweets.find(
+        item => item.id === tweetId
+      );
 
       if (!tweet || !tweet.poll) {
-        await safeReply(interaction, 'لا يوجد استطلاع في هذه التغريدة.');
+        await safeReply(
+          interaction,
+          'لا يوجد استطلاع في هذه التغريدة.'
+        );
         return;
       }
 
       const active = getActiveAccount(interaction.user.id);
 
       if (!active) {
-        await safeReply(interaction, 'سجل دخولك إلى تويتر أولاً.');
+        await safeReply(
+          interaction,
+          'سجل دخولك إلى تويتر أولاً.'
+        );
         return;
       }
 
@@ -2574,27 +3249,49 @@ client.on(Events.InteractionCreate, async interaction => {
 
       await interaction.reply({
         content: 'اختر إجابتك. تقدر تغيّر تصويتك في أي وقت.',
-        components: [new ActionRowBuilder().addComponents(menu)],
+        components: [
+          new ActionRowBuilder().addComponents(menu)
+        ],
         ephemeral: true
       });
 
       return;
     }
 
-    if (interaction.isStringSelectMenu() && interaction.customId.startsWith('twitter_vote_')) {
-      const tweetId = interaction.customId.replace('twitter_vote_', '');
-      const tweet = twitterData.tweets.find(item => item.id === tweetId);
+    if (
+      interaction.isStringSelectMenu() &&
+      interaction.customId.startsWith('twitter_vote_')
+    ) {
+      const tweetId = interaction.customId.replace(
+        'twitter_vote_',
+        ''
+      );
+
+      const tweet = twitterData.tweets.find(
+        item => item.id === tweetId
+      );
+
       const active = getActiveAccount(interaction.user.id);
 
       if (!tweet || !tweet.poll || !active) {
-        await safeReply(interaction, 'التغريدة غير موجودة أو لم تسجل الدخول.');
+        await safeReply(
+          interaction,
+          'التغريدة غير موجودة أو لم تسجل الدخول.'
+        );
         return;
       }
 
       const option = Number(interaction.values[0]);
 
-      if (!Number.isInteger(option) || option < 0 || option >= tweet.poll.options.length) {
-        await safeReply(interaction, 'الخيار المحدد غير صحيح.');
+      if (
+        !Number.isInteger(option) ||
+        option < 0 ||
+        option >= tweet.poll.options.length
+      ) {
+        await safeReply(
+          interaction,
+          'الخيار المحدد غير صحيح.'
+        );
         return;
       }
 
@@ -2609,12 +3306,14 @@ client.on(Events.InteractionCreate, async interaction => {
       });
 
       await saveTwitter();
+
       await interaction.update({
         content: `تم تسجيل تصويتك: **${tweet.poll.options[option]}**`,
         components: []
       });
 
       await refreshTweet(tweet);
+
       return;
     }
 
@@ -2622,11 +3321,17 @@ client.on(Events.InteractionCreate, async interaction => {
     // تويتر: تبديل الحساب
     // =====================================
 
-    if (interaction.isButton() && interaction.customId === 'twitter_switch') {
+    if (
+      interaction.isButton() &&
+      interaction.customId === 'twitter_switch'
+    ) {
       const accounts = getUserAccounts(interaction.user.id);
 
       if (!accounts.length) {
-        await safeReply(interaction, 'لا توجد حسابات مرتبطة بك.');
+        await safeReply(
+          interaction,
+          'لا توجد حسابات مرتبطة بك.'
+        );
         return;
       }
 
@@ -2643,23 +3348,38 @@ client.on(Events.InteractionCreate, async interaction => {
 
       await interaction.reply({
         content: 'اختر الحساب الذي تريد استخدامه:',
-        components: [new ActionRowBuilder().addComponents(menu)],
+        components: [
+          new ActionRowBuilder().addComponents(menu)
+        ],
         ephemeral: true
       });
 
       return;
     }
 
-    if (interaction.isStringSelectMenu() && interaction.customId === 'twitter_switch_select') {
+    if (
+      interaction.isStringSelectMenu() &&
+      interaction.customId === 'twitter_switch_select'
+    ) {
       const accountId = interaction.values[0];
       const account = getAccount(accountId);
 
-      if (!account || account.ownerId !== interaction.user.id) {
-        await safeReply(interaction, 'هذا الحساب لا يتبع لك.');
+      if (
+        !account ||
+        account.ownerId !== interaction.user.id
+      ) {
+        await safeReply(
+          interaction,
+          'هذا الحساب لا يتبع لك.'
+        );
         return;
       }
 
-      await setActiveAccount(interaction.user.id, accountId);
+      await setActiveAccount(
+        interaction.user.id,
+        accountId
+      );
+
       await interaction.update({
         content: `تم التبديل إلى **@${account.username}**.`,
         components: []
@@ -2672,46 +3392,80 @@ client.on(Events.InteractionCreate, async interaction => {
     // تويتر: تغيير كلمة المرور
     // =====================================
 
-    if (interaction.isButton() && interaction.customId === 'twitter_password') {
-      await interaction.showModal(twitterModal(
-        'twitter_change_password',
-        'تغيير كلمة المرور',
-        [
-          { id: 'old_password', label: 'كلمة المرور الحالية', max: 64 },
-          { id: 'new_password', label: 'كلمة المرور الجديدة', max: 64 }
-        ]
-      ));
+    if (
+      interaction.isButton() &&
+      interaction.customId === 'twitter_password'
+    ) {
+      await interaction.showModal(
+        twitterModal(
+          'twitter_change_password',
+          'تغيير كلمة المرور',
+          [
+            {
+              id: 'old_password',
+              label: 'كلمة المرور الحالية',
+              max: 64
+            },
+            {
+              id: 'new_password',
+              label: 'كلمة المرور الجديدة',
+              max: 64
+            }
+          ]
+        )
+      );
 
       return;
     }
 
-    if (interaction.isModalSubmit() && interaction.customId === 'twitter_change_password') {
+    if (
+      interaction.isModalSubmit() &&
+      interaction.customId === 'twitter_change_password'
+    ) {
       const active = getActiveAccount(interaction.user.id);
 
       if (!active) {
-        await safeReply(interaction, 'سجل دخولك أولاً.');
+        await safeReply(
+          interaction,
+          'سجل دخولك أولاً.'
+        );
         return;
       }
 
-      const oldPassword = interaction.fields.getTextInputValue('old_password');
-      const newPassword = interaction.fields.getTextInputValue('new_password');
+      const oldPassword = interaction.fields
+        .getTextInputValue('old_password');
+
+      const newPassword = interaction.fields
+        .getTextInputValue('new_password');
 
       if (!verifyPassword(oldPassword, active)) {
-        await safeReply(interaction, 'كلمة المرور الحالية غير صحيحة.');
+        await safeReply(
+          interaction,
+          'كلمة المرور الحالية غير صحيحة.'
+        );
         return;
       }
 
       if (newPassword.length < 6) {
-        await safeReply(interaction, 'كلمة المرور الجديدة يجب ألا تقل عن 6 أحرف.');
+        await safeReply(
+          interaction,
+          'كلمة المرور الجديدة يجب ألا تقل عن 6 أحرف.'
+        );
         return;
       }
 
       const secured = hashPassword(newPassword);
+
       active.salt = secured.salt;
       active.passwordHash = secured.hash;
 
       await saveTwitter();
-      await safeReply(interaction, 'تم تغيير كلمة المرور بنجاح.');
+
+      await safeReply(
+        interaction,
+        'تم تغيير كلمة المرور بنجاح.'
+      );
+
       return;
     }
 
@@ -2719,11 +3473,17 @@ client.on(Events.InteractionCreate, async interaction => {
     // تويتر: حذف الحساب
     // =====================================
 
-    if (interaction.isButton() && interaction.customId === 'twitter_delete') {
+    if (
+      interaction.isButton() &&
+      interaction.customId === 'twitter_delete'
+    ) {
       const active = getActiveAccount(interaction.user.id);
 
       if (!active) {
-        await safeReply(interaction, 'سجل دخولك أولاً.');
+        await safeReply(
+          interaction,
+          'سجل دخولك أولاً.'
+        );
         return;
       }
 
@@ -2732,6 +3492,7 @@ client.on(Events.InteractionCreate, async interaction => {
           .setCustomId('twitter_delete_confirm')
           .setLabel('نعم، احذف الحساب')
           .setStyle(ButtonStyle.Danger),
+
         new ButtonBuilder()
           .setCustomId('twitter_delete_cancel')
           .setLabel('إلغاء')
@@ -2747,29 +3508,48 @@ client.on(Events.InteractionCreate, async interaction => {
       return;
     }
 
-    if (interaction.isButton() && interaction.customId === 'twitter_delete_cancel') {
+    if (
+      interaction.isButton() &&
+      interaction.customId === 'twitter_delete_cancel'
+    ) {
       await interaction.update({
         content: 'تم إلغاء حذف الحساب.',
         components: []
       });
+
       return;
     }
 
-    if (interaction.isButton() && interaction.customId === 'twitter_delete_confirm') {
+    if (
+      interaction.isButton() &&
+      interaction.customId === 'twitter_delete_confirm'
+    ) {
       const active = getActiveAccount(interaction.user.id);
 
       if (!active) {
-        await safeReply(interaction, 'لم يتم العثور على حساب نشط.');
+        await safeReply(
+          interaction,
+          'لم يتم العثور على حساب نشط.'
+        );
         return;
       }
 
       const id = active.id;
 
-      twitterData.accounts = twitterData.accounts.filter(account => account.id !== id);
-      twitterData.tweets = twitterData.tweets.filter(tweet => tweet.accountId !== id);
-      twitterData.follows = twitterData.follows.filter(
-        follow => follow.follower !== id && follow.following !== id
+      twitterData.accounts = twitterData.accounts.filter(
+        account => account.id !== id
       );
+
+      twitterData.tweets = twitterData.tweets.filter(
+        tweet => tweet.accountId !== id
+      );
+
+      twitterData.follows = twitterData.follows.filter(
+        follow =>
+          follow.follower !== id &&
+          follow.following !== id
+      );
+
       twitterData.notifications = twitterData.notifications.filter(
         notification => notification.accountId !== id
       );
@@ -2799,7 +3579,10 @@ client.on(Events.InteractionCreate, async interaction => {
 // =====================================
 
 if (!process.env.TOKEN) {
-  console.error('خطأ: لم يتم العثور على TOKEN في متغيرات Railway.');
+  console.error(
+    'خطأ: لم يتم العثور على TOKEN في متغيرات Railway.'
+  );
+
   process.exit(1);
 }
 
