@@ -1379,8 +1379,59 @@ client.on(Events.InteractionCreate, async interaction => {
     }
 
     if (interaction.isStringSelectMenu() && interaction.customId === 'games_alert_menu') {
-      const names = { kick_vote: 'تصويت طرد عضو', continue_trip: 'استمرار الرحله', start_trip_alert: 'بداء رحله', admin_alert: 'تنبيه اداري' };
-      await safeReply(interaction, `اخترت: **${names[interaction.values[0]] || 'تنبيه'}**. لم يتم تحديد الإجراء الخاص بهذا النوع بعد.`);
+      const selected = interaction.values[0];
+
+      if (selected === 'kick_vote') {
+        await interaction.showModal(twitterModal(
+          'games_kick_vote_modal',
+          'تصويت طرد لاعب',
+          [
+            { id: 'player_name', label: 'اسم اللاعب', max: 80 },
+            { id: 'player_id', label: 'آيدي اللاعب', max: 30 },
+            { id: 'kick_reason', label: 'سبب التصويت', max: 500, paragraph: true }
+          ]
+        ));
+        return;
+      }
+
+      const names = { continue_trip: 'استمرار الرحله', start_trip_alert: 'بداء رحله', admin_alert: 'تنبيه اداري' };
+      await safeReply(interaction, `اخترت: **${names[selected] || 'تنبيه'}**. لم يتم تحديد الإجراء الخاص بهذا النوع بعد.`);
+      return;
+    }
+
+    if (interaction.isModalSubmit() && interaction.customId === 'games_kick_vote_modal') {
+      const playerName = interaction.fields.getTextInputValue('player_name').trim();
+      const playerId = interaction.fields.getTextInputValue('player_id').trim();
+      const kickReason = interaction.fields.getTextInputValue('kick_reason').trim();
+
+      if (!playerName || !playerId || !kickReason) {
+        await safeReply(interaction, 'يرجى تعبئة جميع بيانات تصويت طرد اللاعب.');
+        return;
+      }
+
+      await interaction.deferReply({ ephemeral: true });
+
+      const channel = await client.channels.fetch(GAMES_ALERT_CHANNEL_ID);
+      if (!channel || !channel.isTextBased() || !channel.send) {
+        await interaction.editReply('تعذر العثور على روم التنبيهات.');
+        return;
+      }
+
+      const description =
+        '__**SOUTH TOWN**__\\n\\n' +
+        '__**التصويت على طرد لاعب**__\\n\\n' +
+        '__**نود إعلامكم بوجود تصويت على طرد أحد اللاعبين من القيم، وذلك بسبب مخالفته أو تخريبه داخل المدينة.**__\\n\\n' +
+        `__**اسم اللاعب:**__ ${playerName}\\n\\n` +
+        `__**آيدي اللاعب:**__ ${playerId}\\n\\n` +
+        `__**سبب التصويت:**__ ${kickReason}\\n\\n` +
+        '__**يرجى من جميع اللاعبين التوجه إلى القيم والمشاركة في التصويت على اللاعب.**__\\n\\n' +
+        '__**SOUTH TOWN GAMES**__';
+
+      await sendPanel(channel, {
+        embeds: [makePanelEmbed(description)]
+      });
+
+      await interaction.editReply('تم إرسال بانل تصويت طرد اللاعب في روم التنبيهات.');
       return;
     }
 
