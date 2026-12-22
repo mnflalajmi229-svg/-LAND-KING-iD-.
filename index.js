@@ -1679,8 +1679,8 @@ client.on(Events.InteractionCreate, async interaction => {
         }
         const hostName = state.activeTrip.hostName || 'الهوست';
         const description =
-          '__**اشعار تنبيه بداء رحله**__\\n\\n' +
-          `__**- التنبيه ( فكينا القيم هوست ${hostName} :)**__\\n\\n` +
+          '__**اشعار تنبيه بداء رحله**__\n\n' +
+          `__**- التنبيه ( فكينا القيم هوست ${hostName} :)**__\n\n` +
           '__**- متمنين لكم التوفيق.**__';
         await sendPanel(channel, {
           content: '@everyone',
