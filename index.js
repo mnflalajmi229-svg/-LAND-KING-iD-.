@@ -1568,10 +1568,10 @@ client.on(Events.InteractionCreate, async interaction => {
       const renewalEmoji = await interaction.guild.emojis.fetch(GAMES_EMOJI_ID).catch(() => null);
       const emojiText = renewalEmoji ? renewalEmoji.toString() : '';
       const description =
-        '__**إشعار تجديد رحلة.**__\\n\\n' +
-        `__**- أيدي الهوست الجديد:**__ ${emojiText} ${newHostId}\\n` +
-        `__**- تعليمات التجديد:**__ ${renewInstructions || 'يرجى الالتزام بتعليمات التجديد.'}\\n\\n` +
-        '__**- Last Location:**__ الخروج من الرحلة الحالية والدخول على الهوست الجديد.\\n\\n' +
+        '__**إشعار تجديد رحلة.**__\n\n' +
+        `__**- أيدي الهوست الجديد:**__ ${emojiText} ${newHostId}\n` +
+        `__**- تعليمات التجديد:**__ ${renewInstructions || 'يرجى الالتزام بتعليمات التجديد.'}\n\n` +
+        '__**- Last Location:**__ الخروج من الرحلة الحالية والدخول على الهوست الجديد.\n\n' +
         '__**تنبيه: أول عشر دقايق يمنع الإجرام.**__';
       await sendPanel(channel, {
         content: '@everyone',
