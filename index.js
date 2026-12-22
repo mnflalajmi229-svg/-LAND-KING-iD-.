@@ -401,7 +401,6 @@ function getTicketData(channel) {
     claimer: topic.match(/claimer:(\d+)/)?.[1] || '0',
     status: topic.match(/status:(open|closed)/)?.[1] || 'open',
     evaluation: topic.match(/evaluation:(good|bad)/)?.[1] || '',
-    claimPointsAwarded: topic.match(/claimpoints:(yes|no)/)?.[1] === 'yes',
     membership: topic.match(/membership:([a-z_]+)/)?.[1] || ''
   };
 }
@@ -409,8 +408,7 @@ function getTicketData(channel) {
 function makeTicketTopic(data) {
   let topic =
     `type:${data.type}|owner:${data.owner}|claimer:${data.claimer}` +
-    `|status:${data.status}|evaluation:${data.evaluation || 'none'}` +
-    `|claimpoints:${data.claimPointsAwarded ? 'yes' : 'no'}`;
+    `|status:${data.status}|evaluation:${data.evaluation || 'none'}`;
 
   if (data.membership) {
     topic += `|membership:${data.membership}`;
@@ -2011,8 +2009,6 @@ client.on(Events.InteractionCreate, async interaction => {
       }
 
       data.claimer = interaction.user.id;
-      const shouldAwardClaimPoints = !data.claimPointsAwarded;
-      data.claimPointsAwarded = true;
 
       await interaction.channel.setTopic(
         makeTicketTopic(data)
@@ -2037,10 +2033,8 @@ client.on(Events.InteractionCreate, async interaction => {
         embeds: [embed]
       });
 
-      if (shouldAwardClaimPoints) {
-        await awardAdminPoints(interaction.user.id, 2, 'استلام تذكرة', interaction.user.id);
-        await safeReply(interaction, 'تم استلام التذكرة وإضافة نقطتين إلى رصيدك.');
-      }
+      await awardAdminPoints(interaction.user.id, 2, 'استلام تذكرة', interaction.user.id);
+      await safeReply(interaction, 'تم استلام التذكرة وإضافة نقطتين إلى رصيدك.');
 
       return;
     }
