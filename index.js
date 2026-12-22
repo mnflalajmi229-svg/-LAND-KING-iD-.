@@ -1051,9 +1051,9 @@ client.on(Events.MessageCreate, async message => {
         return;
       }
       const embed = makePanelEmbed(
-        '__**اختر الخيار المناسب لك من القائمة أدناه**__\\n' +
-        '__**Choose The Option You Want**__\\n\\n' +
-        '__**تحديد العملية التي ترغب بالقيام بها، حيث تم توفير عدة خيارات مختلفة تساعدك على تنفيذ طلبك بكل سهولة. ويرجى التأكد من اختيار القسم الصحيح قبل المتابعة لضمان تنفيذ العملية بالشكل المطلوب.**__\\n\\n' +
+        '__**اختر الخيار المناسب لك من القائمة أدناه**__\n' +
+        '__**Choose The Option You Want**__\n\n' +
+        '__**تحديد العملية التي ترغب بالقيام بها، حيث تم توفير عدة خيارات مختلفة تساعدك على تنفيذ طلبك بكل سهولة. ويرجى التأكد من اختيار القسم الصحيح قبل المتابعة لضمان تنفيذ العملية بالشكل المطلوب.**__\n\n' +
         '__**Choose the option you want to make from the list below to select the action you wish to perform and complete your request easily and smoothly. Please make sure to select the correct option before proceeding.**__'
       );
       await sendPanel(message.channel, { embeds: [embed], components: [gamesMainMenu()] });
@@ -1318,8 +1318,8 @@ client.on(Events.InteractionCreate, async interaction => {
           return;
         }
         const description = selected === 'hurricane'
-          ? '__**• South town, Close -**__\\n__**- South Town Games**__\\n\\nاعزائي اعضاء ساوث تاون نود إعلامكم بحدوث إعصار بالمدينة، وللحفاظ على سلامتكم يرجى من الجميع المسافرة والخروج من الرحلة، وشكرًا لكم.'
-          : '__**• South Town Games**__\\n\\nاعزائي اعضاء ساوث تاون نود إعلامكم بوجود تجديد بالرحلة، وللحفاظ على سلامتكم يرجى من الجميع المسافرة والخروج من الرحلة وإعادة التجوين على نفس الهوست، وشكرًا لكم.';
+          ? '__**• South town, Close -**__\n__**- South Town Games**__\n\nاعزائي اعضاء ساوث تاون نود إعلامكم بحدوث إعصار بالمدينة، وللحفاظ على سلامتكم يرجى من الجميع المسافرة والخروج من الرحلة، وشكرًا لكم.'
+          : '__**• South Town Games**__\n\nاعزائي اعضاء ساوث تاون نود إعلامكم بوجود تجديد بالرحلة، وللحفاظ على سلامتكم يرجى من الجميع المسافرة والخروج من الرحلة وإعادة التجوين على نفس الهوست، وشكرًا لكم.';
         await sendPanel(channel, {
           content: '@everyone',
           embeds: [makePanelEmbed(description)],
@@ -1330,7 +1330,7 @@ client.on(Events.InteractionCreate, async interaction => {
       }
       if (selected === 'alerts') {
         await interaction.reply({
-          content: '__**- لوحة التحكم**__\\n__**اختر نوع التنبيه من القائمة بالأسفل**__',
+          content: '__**- لوحة التحكم**__\n__**اختر نوع التنبيه من القائمة بالأسفل**__',
           components: [gamesAlertMenu()], ephemeral: true
         });
         return;
@@ -1350,18 +1350,18 @@ client.on(Events.InteractionCreate, async interaction => {
         return;
       }
       const description =
-        '__**South Town Games.**__\\n' +
-        '__**- South Town Games**__\\n' +
-        `__**- ID HosT :**__ ${hostId}\\n` +
-        `__**- ID Assistant:**__ ${assistantId}\\n` +
-        `__**- GMC :**__ ${gmc}\\n` +
-        `__**-Time Game :**__ ${gameTime}\\n\\n` +
-        '__**الرجاء الاتزام بالقوانين : - Alerts**__\\n' +
-        '__**(1) - اضافة الهوست للمقدرة على التجوين**__\\n' +
-        '__**(2) - عدم التجوين قبل الوقت**__\\n' +
-        '__**(3) - عدم ازعاج الهوست**__\\n' +
+        '__**South Town Games.**__\n' +
+        '__**- South Town Games**__\n' +
+        `__**- ID HosT :**__ ${hostId}\n` +
+        `__**- ID Assistant:**__ ${assistantId}\n` +
+        `__**- GMC :**__ ${gmc}\n` +
+        `__**-Time Game :**__ ${gameTime}\n\n` +
+        '__**الرجاء الاتزام بالقوانين : - Alerts**__\n' +
+        '__**(1) - اضافة الهوست للمقدرة على التجوين**__\n' +
+        '__**(2) - عدم التجوين قبل الوقت**__\n' +
+        '__**(3) - عدم ازعاج الهوست**__\n' +
         '__**(4) - الالتزام بجميع القوانين**__' +
-        (alerts ? `\\n\\n__**تنبيهات الرحلة: ${alerts}**__` : '');
+        (alerts ? `\n\n__**تنبيهات الرحلة: ${alerts}**__` : '');
       const sent = await sendPanel(channel, {
         content: '@everyone',
         embeds: [makePanelEmbed(description)],
