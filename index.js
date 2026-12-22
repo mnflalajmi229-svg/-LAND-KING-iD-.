@@ -1692,27 +1692,47 @@ client.on(Events.InteractionCreate, async interaction => {
       }
 
       if (selected === 'admin_alert') {
-        await interaction.deferReply({ ephemeral: true });
-        const channel = await client.channels.fetch(GAMES_ALERT_CHANNEL_ID);
-        if (!channel || !channel.isTextBased() || !channel.send) {
-          await interaction.editReply('تعذر العثور على روم التنبيهات.');
-          return;
-        }
-        const description =
-          '__**اشعار تنبيه اداري**__\n\n' +
-          '__**- التنبيه ()**__\n\n' +
-          '__**- متمنين لكم التوفيق**__';
-        await sendPanel(channel, {
-          content: '@everyone',
-          embeds: [makePanelEmbed(description)],
-          allowedMentions: { parse: ['everyone'] }
-        });
-        await interaction.editReply('تم إرسال إشعار التنبيه الإداري.');
+        await interaction.showModal(twitterModal(
+          'games_admin_alert_modal',
+          'تنبيه إداري',
+          [
+            { id: 'admin_alert_text', label: 'اكتب نص التنبيه', max: 1000, paragraph: true }
+          ]
+        ));
         return;
       }
 
       const names = { continue_trip: 'استمرار الرحله', start_trip_alert: 'بداء رحله', admin_alert: 'تنبيه اداري' };
       await safeReply(interaction, `اخترت: **${names[selected] || 'تنبيه'}**. لم يتم تحديد الإجراء الخاص بهذا النوع بعد.`);
+      return;
+    }
+
+    if (interaction.isModalSubmit() && interaction.customId === 'games_admin_alert_modal') {
+      const alertText = interaction.fields.getTextInputValue('admin_alert_text').trim();
+
+      if (!alertText) {
+        await safeReply(interaction, 'يرجى كتابة نص التنبيه الإداري.');
+        return;
+      }
+
+      await interaction.deferReply({ ephemeral: true });
+      const channel = await client.channels.fetch(GAMES_ALERT_CHANNEL_ID);
+      if (!channel || !channel.isTextBased() || !channel.send) {
+        await interaction.editReply('تعذر العثور على روم التنبيهات.');
+        return;
+      }
+
+      const description =
+        '__**اشعار تنبيه اداري**__\\n\\n' +
+        `__**- التنبيه (${alertText})**__\\n\\n` +
+        '__**- متمنين لكم التوفيق**__';
+
+      await sendPanel(channel, {
+        content: '@everyone',
+        embeds: [makePanelEmbed(description)],
+        allowedMentions: { parse: ['everyone'] }
+      });
+      await interaction.editReply('تم إرسال إشعار التنبيه الإداري.');
       return;
     }
 
