@@ -1053,7 +1053,7 @@ client.on(Events.MessageCreate, async message => {
       const embed = makePanelEmbed(
         '__**اختر الخيار المناسب لك من القائمة أدناه**__\\n' +
         '__**Choose The Option You Want**__\\n\\n' +
-        '__**١ من خلال هذه القائمة يمكنك تحديد العملية التي ترغب بالقيام بها حيث تم توفير عدة خيارات مختلفة تساعدك على تنفيذ طلبك بكل سهولة ويرجى التأكد من اختيار القسم الصحيح قبل المتابعة لضمان تنفيذ العملية بالشكل المطلوب**__\\n\\n' +
+        '__**تحديد العملية التي ترغب بالقيام بها، حيث تم توفير عدة خيارات مختلفة تساعدك على تنفيذ طلبك بكل سهولة. ويرجى التأكد من اختيار القسم الصحيح قبل المتابعة لضمان تنفيذ العملية بالشكل المطلوب.**__\\n\\n' +
         '__**Choose the option you want to make from the list below to select the action you wish to perform and complete your request easily and smoothly. Please make sure to select the correct option before proceeding.**__'
       );
       await sendPanel(message.channel, { embeds: [embed], components: [gamesMainMenu()] });
@@ -1318,9 +1318,13 @@ client.on(Events.InteractionCreate, async interaction => {
           return;
         }
         const description = selected === 'hurricane'
-          ? '__**• South town, Close -**__\\n__**- South Town Games**__\\nاعزائي اعضاء ساوث تاون نود\\nاعلامكم بحدوث اعصار بالمدينة و لحفاض على سلامتكم يرجى من الجميع المسافره الخروج من الرحلة و شكرا لكم .'
-          : '__**- South Town Games**__\\nاعزائي اعضاء ساوث تاون نود\\nاعلامكم بوجود تجديد بالرحله و لحفاض على سلامتكم يرجى من الجميع المسافره الخروج من الرحلة وإعادة التجوين على نفس الهوست و شكرا لكم .';
-        await sendPanel(channel, { embeds: [makePanelEmbed(description)] });
+          ? '__**• South town, Close -**__\\n__**- South Town Games**__\\n\\nاعزائي اعضاء ساوث تاون نود إعلامكم بحدوث إعصار بالمدينة، وللحفاظ على سلامتكم يرجى من الجميع المسافرة والخروج من الرحلة، وشكرًا لكم.'
+          : '__**• South Town Games**__\\n\\nاعزائي اعضاء ساوث تاون نود إعلامكم بوجود تجديد بالرحلة، وللحفاظ على سلامتكم يرجى من الجميع المسافرة والخروج من الرحلة وإعادة التجوين على نفس الهوست، وشكرًا لكم.';
+        await sendPanel(channel, {
+          content: '@everyone',
+          embeds: [makePanelEmbed(description)],
+          allowedMentions: { parse: ['everyone'] }
+        });
         await interaction.editReply(selected === 'hurricane' ? 'تم إرسال تنبيه الإعصار.' : 'تم إرسال تنبيه التجديد.');
         return;
       }
@@ -1346,12 +1350,23 @@ client.on(Events.InteractionCreate, async interaction => {
         return;
       }
       const description =
-        '__**South Town Games.**__\\n__**- South Town Games**__\\n' +
-        `__**- ID HosT :**__ ${hostId}\\n__**- ID Assistant:**__ ${assistantId}\\n__**- GMC :**__ ${gmc}\\n__**-Time Game :**__ ${gameTime}\\n` +
+        '__**South Town Games.**__\\n' +
+        '__**- South Town Games**__\\n' +
+        `__**- ID HosT :**__ ${hostId}\\n` +
+        `__**- ID Assistant:**__ ${assistantId}\\n` +
+        `__**- GMC :**__ ${gmc}\\n` +
+        `__**-Time Game :**__ ${gameTime}\\n\\n` +
         '__**الرجاء الاتزام بالقوانين : - Alerts**__\\n' +
-        '__**(1) - اضافة الهوست للمقدرة على التجوين**__\\n__**(2) - عدم التجوين قبل الوقت**__\\n__**(3) - عدم ازعاج الهوست**__\\n__**(4) - الالتزام بجميع القوانين**__' +
-        (alerts ? `\\n__**تنبيهات الرحلة: ${alerts}**__` : '');
-      const sent = await sendPanel(channel, { embeds: [makePanelEmbed(description)] });
+        '__**(1) - اضافة الهوست للمقدرة على التجوين**__\\n' +
+        '__**(2) - عدم التجوين قبل الوقت**__\\n' +
+        '__**(3) - عدم ازعاج الهوست**__\\n' +
+        '__**(4) - الالتزام بجميع القوانين**__' +
+        (alerts ? `\\n\\n__**تنبيهات الرحلة: ${alerts}**__` : '');
+      const sent = await sendPanel(channel, {
+        content: '@everyone',
+        embeds: [makePanelEmbed(description)],
+        allowedMentions: { parse: ['everyone'] }
+      });
       try {
         const emoji = await interaction.guild.emojis.fetch(GAMES_EMOJI_ID);
         if (emoji) await sent.react(emoji);
