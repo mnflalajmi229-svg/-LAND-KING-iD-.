@@ -1640,6 +1640,31 @@ client.on(Events.InteractionCreate, async interaction => {
         return;
       }
 
+      if (selected === 'continue_trip') {
+        const state = await readGamesState();
+        if (!state.activeTrip) {
+          await safeReply(interaction, 'ما فيه رحلة نشطة حاليًا، ما تقدر ترسل إشعار استمرار الرحلة.');
+          return;
+        }
+        await interaction.deferReply({ ephemeral: true });
+        const channel = await client.channels.fetch(GAMES_ALERT_CHANNEL_ID);
+        if (!channel || !channel.isTextBased() || !channel.send) {
+          await interaction.editReply('تعذر العثور على روم التنبيهات.');
+          return;
+        }
+        const description =
+          '__**اشعار تنبيه استمرار**__\\n\\n' +
+          '__**11 - التنبيه:**__ (ننبهكم اعزائي ركاب الطائرة باستمرار الرحله)\\n\\n' +
+          '__**- متمنين لكم التوفيق.**__';
+        await sendPanel(channel, {
+          content: '@everyone',
+          embeds: [makePanelEmbed(description)],
+          allowedMentions: { parse: ['everyone'] }
+        });
+        await interaction.editReply('تم إرسال إشعار استمرار الرحلة.');
+        return;
+      }
+
       const names = { continue_trip: 'استمرار الرحله', start_trip_alert: 'بداء رحله', admin_alert: 'تنبيه اداري' };
       await safeReply(interaction, `اخترت: **${names[selected] || 'تنبيه'}**. لم يتم تحديد الإجراء الخاص بهذا النوع بعد.`);
       return;
