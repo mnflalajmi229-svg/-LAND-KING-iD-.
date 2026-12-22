@@ -316,6 +316,20 @@ function gamesAlertMenu() {
   );
 }
 
+function identitiesMenu() {
+  return new ActionRowBuilder().addComponents(
+    new StringSelectMenuBuilder()
+      .setCustomId('identities_menu')
+      .setPlaceholder('اختر الخدمة المطلوبة')
+      .addOptions(
+        { label: 'إنشاء شخصية', value: 'create_identity', emoji: '📝' },
+        { label: 'تسجيل دخول', value: 'identity_login', emoji: '🟢' },
+        { label: 'تسجيل خروج', value: 'identity_logout', emoji: '🔴' },
+        { label: 'عرض شخصيات', value: 'view_identities', emoji: '👤' }
+      )
+  );
+}
+
 async function getNextTicketNumber(prefix, channels) {
   await fs.mkdir(DATA_DIR, { recursive: true });
 
@@ -1173,6 +1187,21 @@ client.on(Events.MessageCreate, async message => {
       return;
     }
 
+    // لوحة الهويات
+    if (message.content.trim() === '-لوحة-هويات') {
+      const embed = makePanelEmbed(
+        '__**مرحبا بِك داخل لوحة الهُويات لدى ساوث.**__\\n\\n' +
+        '__**- يُرجى عزيزي العضو إنشاء شخصيتك وإنتظار قبولها من قبل الإدارة ، ثُم تسجيل الدخول بالرحلة لإستخدام لوحات الرول بلاي:**__\\n\\n' +
+        '__**- نتمنى لكُم التوفيق والامتنان الكامل.**__'
+      );
+
+      await sendPanel(message.channel, {
+        embeds: [embed],
+        components: [identitiesMenu()]
+      });
+      return;
+    }
+
     // لوحة التكتات
     if (message.content === '-لوحة-التكتات') {
       const embed = makePanelEmbed(
@@ -1387,6 +1416,17 @@ client.on(Events.InteractionCreate, async interaction => {
     // =====================================
     // نظام نقاط الإدارة
     // =====================================
+
+    if (interaction.isStringSelectMenu() && interaction.customId === 'identities_menu') {
+      const labels = {
+        create_identity: 'إنشاء شخصية',
+        identity_login: 'تسجيل دخول',
+        identity_logout: 'تسجيل خروج',
+        view_identities: 'عرض شخصيات'
+      };
+      await safeReply(interaction, `اخترت: **${labels[interaction.values[0]] || 'خدمة الهويات'}**. سيتم تفعيل هذه الخدمة لاحقًا.`);
+      return;
+    }
 
     if (interaction.isStringSelectMenu() && interaction.customId === 'admin_points_menu') {
       const selected = interaction.values[0];
