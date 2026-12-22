@@ -1505,7 +1505,19 @@ client.on(Events.InteractionCreate, async interaction => {
         ]));
         return;
       }
-      if (selected === 'hurricane' || selected === 'renew') {
+      if (selected === 'renew') {
+        const state = await readGamesState();
+        if (!state.activeTrip) {
+          await safeReply(interaction, 'ما فيه رحلة نشطة حاليًا، ما تقدر ترسل إشعار التجديد.');
+          return;
+        }
+        await interaction.showModal(twitterModal('games_renew_modal', 'إشعار تجديد رحلة', [
+          { id: 'new_host_id', label: 'أيدي الهوست الجديد', max: 80 },
+          { id: 'renew_instructions', label: 'تعليمات التجديد', max: 500, paragraph: true }
+        ]));
+        return;
+      }
+      if (selected === 'hurricane') {
         const state = await readGamesState();
         if (!state.activeTrip) {
           await safeReply(interaction, 'ما فيه رحلة نشطة حاليًا، ما تقدر ترسل هذا التنبيه.');
@@ -1517,15 +1529,13 @@ client.on(Events.InteractionCreate, async interaction => {
           await interaction.editReply('تعذر العثور على روم التنبيهات.');
           return;
         }
-        const description = selected === 'hurricane'
-          ? '__**• South town, Close -**__\n__**- South Town Games**__\n\nاعزائي اعضاء ساوث تاون نود إعلامكم بحدوث إعصار بالمدينة، وللحفاظ على سلامتكم يرجى من الجميع المسافرة والخروج من الرحلة، وشكرًا لكم.'
-          : '__**• South Town Games**__\n\nاعزائي اعضاء ساوث تاون نود إعلامكم بوجود تجديد بالرحلة، وللحفاظ على سلامتكم يرجى من الجميع المسافرة والخروج من الرحلة وإعادة التجوين على نفس الهوست، وشكرًا لكم.';
+        const description = '__**• South town, Close -**__\\n__**- South Town Games**__\\n\\nاعزائي اعضاء ساوث تاون نود إعلامكم بحدوث إعصار بالمدينة، وللحفاظ على سلامتكم يرجى من الجميع المسافرة والخروج من الرحلة، وشكرًا لكم.';
         await sendPanel(channel, {
           content: '@everyone',
           embeds: [makePanelEmbed(description)],
           allowedMentions: { parse: ['everyone'] }
         });
-        await interaction.editReply(selected === 'hurricane' ? 'تم إرسال تنبيه الإعصار.' : 'تم إرسال تنبيه التجديد.');
+        await interaction.editReply('تم إرسال تنبيه الإعصار.');
         return;
       }
       if (selected === 'alerts') {
@@ -1535,6 +1545,45 @@ client.on(Events.InteractionCreate, async interaction => {
         });
         return;
       }
+    }
+
+    if (interaction.isModalSubmit() && interaction.customId === 'games_renew_modal') {
+      const newHostId = interaction.fields.getTextInputValue('new_host_id').trim();
+      const renewInstructions = interaction.fields.getTextInputValue('renew_instructions').trim();
+      if (!newHostId) {
+        await safeReply(interaction, 'يرجى كتابة أيدي الهوست الجديد.');
+        return;
+      }
+      await interaction.deferReply({ ephemeral: true });
+      const state = await readGamesState();
+      if (!state.activeTrip) {
+        await interaction.editReply('انتهت الرحلة النشطة أو لم تعد موجودة، لم يتم إرسال إشعار التجديد.');
+        return;
+      }
+      const channel = await client.channels.fetch(GAMES_ALERT_CHANNEL_ID);
+      if (!channel || !channel.isTextBased() || !channel.send) {
+        await interaction.editReply('تعذر العثور على روم التنبيهات.');
+        return;
+      }
+      const description =
+        '__**إشعار تجديد رحلة.**__\\n\\n' +
+        `__**- أيدي الهوست الجديد:**__ ${newHostId}\\n` +
+        `__**- تعليمات التجديد:**__ ${renewInstructions || 'يرجى الالتزام بتعليمات التجديد.'}\\n\\n` +
+        '__**- Last Location:**__ الخروج من الرحلة الحالية والدخول على الهوست الجديد.\\n\\n' +
+        '__**تنبيه: أول عشر دقايق يمنع الإجرام.**__';
+      const sent = await sendPanel(channel, {
+        content: '@everyone',
+        embeds: [makePanelEmbed(description)],
+        allowedMentions: { parse: ['everyone'] }
+      });
+      try {
+        const emoji = await interaction.guild.emojis.fetch(GAMES_EMOJI_ID);
+        if (emoji) await sent.react(emoji);
+      } catch (error) {
+        console.error('تعذر إضافة إيموجي إشعار التجديد:', error.message);
+      }
+      await interaction.editReply('تم إرسال إشعار تجديد الرحلة.');
+      return;
     }
 
     if (interaction.isModalSubmit() && interaction.customId === 'games_start_modal') {
