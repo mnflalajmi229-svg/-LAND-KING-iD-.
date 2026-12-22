@@ -977,9 +977,9 @@ client.on(Events.MessageCreate, async message => {
     // لوحة نقاط الإدارة
     if (message.content.trim() === '-لوحة-نقاط-اداريه') {
       const embed = makePanelEmbed(
-        '__**مرحباً بك في نظام نقاط الإدارة لدى SOUTH TOWN.**__\\n\\n' +
-        '__**من خلال القائمة أدناه يمكنك عرض رصيدك أو كشف وإدارة نقاط الإداريين حسب صلاحياتك.**__\\n\\n' +
-        '__**استلام تذكرة: +2 نقطة**__\\n' +
+        '__**مرحباً بك في نظام نقاط الإدارة لدى SOUTH TOWN.**__\n\n' +
+        '__**من خلال القائمة أدناه يمكنك عرض رصيدك أو كشف وإدارة نقاط الإداريين حسب صلاحياتك.**__\n\n' +
+        '__**استلام تذكرة: +2 نقطة**__\n' +
         '__**إقامة قيم: +5 نقاط**__',
         '__**SOUTH TOWN | نظام نقاط الإدارة**__'
       );
@@ -1396,7 +1396,7 @@ client.on(Events.InteractionCreate, async interaction => {
 
       if (selected === 'my_points') {
         await safeReply(interaction,
-          `__**رصيد نقاطك في SOUTH TOWN**__\\n\\n__**عدد النقاط: ${getAdminPoints(interaction.user.id)}**__`
+          `__**رصيد نقاطك في SOUTH TOWN**__\n\n__**عدد النقاط: ${getAdminPoints(interaction.user.id)}**__`
         );
         return;
       }
@@ -1433,9 +1433,14 @@ client.on(Events.InteractionCreate, async interaction => {
         return;
       }
 
+      if (!hasRole(target, ADMIN_POINTS_ROLE_ID)) {
+        await safeReply(interaction, 'يمكن إدارة نقاط أصحاب رتبة الإدارة المحددة فقط.');
+        return;
+      }
+
       if (action === 'lookup') {
         await interaction.update({
-          content: `__**كشف نقاط الإداري**__\\n\\n__**الإداري:**__ ${target}\\n__**مجموع النقاط:**__ ${getAdminPoints(targetId)}`,
+          content: `__**كشف نقاط الإداري**__\n\n__**الإداري:**__ ${target}\n__**مجموع النقاط:**__ ${getAdminPoints(targetId)}`,
           components: []
         });
         return;
@@ -1482,7 +1487,7 @@ client.on(Events.InteractionCreate, async interaction => {
           userId: targetId, amount, reason, action, actorId: interaction.user.id
         });
         await safeReply(interaction,
-          `__**تم ${action === 'add' ? 'إضافة' : 'إزالة'} النقاط بنجاح.**__\\n\\n__**الإداري:**__ ${target}\\n__**التعديل:**__ ${action === 'add' ? '+' : '-'}${amount}\\n__**الرصيد الجديد:**__ ${total}\\n__**السبب:**__ ${reason}`
+          `__**تم ${action === 'add' ? 'إضافة' : 'إزالة'} النقاط بنجاح.**__\n\n__**الإداري:**__ ${target}\n__**التعديل:**__ ${action === 'add' ? '+' : '-'}${amount}\n__**الرصيد الجديد:**__ ${total}\n__**السبب:**__ ${reason}`
         );
       } catch (error) {
         await safeReply(interaction, error.message);
