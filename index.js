@@ -140,6 +140,11 @@ const PANEL_IMAGE = path.join(__dirname, PANEL_IMAGE_NAME);
 const PANEL_IMAGE_URL = `attachment://${PANEL_IMAGE_NAME}`;
 
 const DATA_DIR = process.env.TICKET_DATA_DIR || __dirname;
+
+const GAMES_START_CHANNEL_ID = '1584715000893931593';
+const GAMES_ALERT_CHANNEL_ID = '1584715432730960013';
+const GAMES_EMOJI_ID = '1580548592480034816';
+const GAMES_STATE_FILE = path.join(DATA_DIR, 'south-games-state.json');
 const TICKET_COUNTER_FILE = path.join(DATA_DIR, 'ticket-counters.json');
 
 // =====================================
@@ -202,6 +207,40 @@ async function sendPanel(channel, payload) {
 // =====================================
 // نظام عداد التذاكر
 // =====================================
+
+
+async function readGamesState() {
+  try { return JSON.parse(await fs.readFile(GAMES_STATE_FILE, 'utf8')); }
+  catch { return { activeTrip: null }; }
+}
+async function saveGamesState(state) {
+  await fs.mkdir(DATA_DIR, { recursive: true });
+  await fs.writeFile(GAMES_STATE_FILE, JSON.stringify(state, null, 2), 'utf8');
+}
+function gamesMainMenu() {
+  return new ActionRowBuilder().addComponents(
+    new StringSelectMenuBuilder().setCustomId('games_main_menu')
+      .setPlaceholder('اختر العملية المناسبة')
+      .addOptions(
+        { label: 'بدء رحلة', value: 'start_trip', emoji: '🚗' },
+        { label: 'إعصار', value: 'hurricane', emoji: '🌪️' },
+        { label: 'تجديد', value: 'renew', emoji: '🔄' },
+        { label: 'تنبيه', value: 'alerts', emoji: '🔔' }
+      )
+  );
+}
+function gamesAlertMenu() {
+  return new ActionRowBuilder().addComponents(
+    new StringSelectMenuBuilder().setCustomId('games_alert_menu')
+      .setPlaceholder('اختر نوع التنبيه')
+      .addOptions(
+        { label: 'تصويت طرد عضو', value: 'kick_vote' },
+        { label: 'استمرار الرحله', value: 'continue_trip' },
+        { label: 'بداء رحله', value: 'start_trip_alert' },
+        { label: 'تنبيه اداري', value: 'admin_alert' }
+      )
+  );
+}
 
 async function getNextTicketNumber(prefix, channels) {
   await fs.mkdir(DATA_DIR, { recursive: true });
@@ -1005,6 +1044,22 @@ client.on(Events.MessageCreate, async message => {
     }
 
     // لوحة التفعيل
+
+    if (message.content.trim() === '-لوحة-الاقيام') {
+      if (!hasAdminCommandRole) {
+        await message.reply('ما عندك صلاحية استخدام هذا الأمر.');
+        return;
+      }
+      const embed = makePanelEmbed(
+        '__**اختر الخيار المناسب لك من القائمة أدناه**__\\n' +
+        '__**Choose The Option You Want**__\\n\\n' +
+        '__**١ من خلال هذه القائمة يمكنك تحديد العملية التي ترغب بالقيام بها حيث تم توفير عدة خيارات مختلفة تساعدك على تنفيذ طلبك بكل سهولة ويرجى التأكد من اختيار القسم الصحيح قبل المتابعة لضمان تنفيذ العملية بالشكل المطلوب**__\\n\\n' +
+        '__**Choose the option you want to make from the list below to select the action you wish to perform and complete your request easily and smoothly. Please make sure to select the correct option before proceeding.**__'
+      );
+      await sendPanel(message.channel, { embeds: [embed], components: [gamesMainMenu()] });
+      return;
+    }
+
     if (message.content === '-لوحة-التفعيل') {
       const embed = makePanelEmbed(
         '__**تفعيل الأعضاء**__\n\n' +
@@ -1236,6 +1291,83 @@ client.on(Events.InteractionCreate, async interaction => {
     // =====================================
     // زر التفعيل
     // =====================================
+
+
+    if (interaction.isStringSelectMenu() && interaction.customId === 'games_main_menu') {
+      const selected = interaction.values[0];
+      if (selected === 'start_trip') {
+        await interaction.showModal(twitterModal('games_start_modal', 'بدء رحلة', [
+          { id: 'host_id', label: 'أيدي الهوست', max: 80 },
+          { id: 'assistant_id', label: 'مساعد الهوست', max: 80 },
+          { id: 'gmc', label: 'GMC', max: 80 },
+          { id: 'game_time', label: 'وقت الرحلة', max: 100 },
+          { id: 'alerts', label: 'تنبيهات الرحلة', max: 500, paragraph: true }
+        ]));
+        return;
+      }
+      if (selected === 'hurricane' || selected === 'renew') {
+        const state = await readGamesState();
+        if (!state.activeTrip) {
+          await safeReply(interaction, 'ما فيه رحلة نشطة حاليًا، ما تقدر ترسل هذا التنبيه.');
+          return;
+        }
+        await interaction.deferReply({ ephemeral: true });
+        const channel = await client.channels.fetch(GAMES_ALERT_CHANNEL_ID);
+        if (!channel || !channel.isTextBased() || !channel.send) {
+          await interaction.editReply('تعذر العثور على روم التنبيهات.');
+          return;
+        }
+        const description = selected === 'hurricane'
+          ? '__**• South town, Close -**__\\n__**- South Town Games**__\\nاعزائي اعضاء ساوث تاون نود\\nاعلامكم بحدوث اعصار بالمدينة و لحفاض على سلامتكم يرجى من الجميع المسافره الخروج من الرحلة و شكرا لكم .'
+          : '__**- South Town Games**__\\nاعزائي اعضاء ساوث تاون نود\\nاعلامكم بوجود تجديد بالرحله و لحفاض على سلامتكم يرجى من الجميع المسافره الخروج من الرحلة وإعادة التجوين على نفس الهوست و شكرا لكم .';
+        await sendPanel(channel, { embeds: [makePanelEmbed(description)] });
+        await interaction.editReply(selected === 'hurricane' ? 'تم إرسال تنبيه الإعصار.' : 'تم إرسال تنبيه التجديد.');
+        return;
+      }
+      if (selected === 'alerts') {
+        await interaction.reply({
+          content: '__**- لوحة التحكم**__\\n__**اختر نوع التنبيه من القائمة بالأسفل**__',
+          components: [gamesAlertMenu()], ephemeral: true
+        });
+        return;
+      }
+    }
+
+    if (interaction.isModalSubmit() && interaction.customId === 'games_start_modal') {
+      const hostId = interaction.fields.getTextInputValue('host_id').trim();
+      const assistantId = interaction.fields.getTextInputValue('assistant_id').trim();
+      const gmc = interaction.fields.getTextInputValue('gmc').trim();
+      const gameTime = interaction.fields.getTextInputValue('game_time').trim();
+      const alerts = interaction.fields.getTextInputValue('alerts').trim();
+      await interaction.deferReply({ ephemeral: true });
+      const channel = await client.channels.fetch(GAMES_START_CHANNEL_ID);
+      if (!channel || !channel.isTextBased() || !channel.send) {
+        await interaction.editReply('تعذر العثور على روم إعلان بدء الرحلة.');
+        return;
+      }
+      const description =
+        '__**South Town Games.**__\\n__**- South Town Games**__\\n' +
+        `__**- ID HosT :**__ ${hostId}\\n__**- ID Assistant:**__ ${assistantId}\\n__**- GMC :**__ ${gmc}\\n__**-Time Game :**__ ${gameTime}\\n` +
+        '__**الرجاء الاتزام بالقوانين : - Alerts**__\\n' +
+        '__**(1) - اضافة الهوست للمقدرة على التجوين**__\\n__**(2) - عدم التجوين قبل الوقت**__\\n__**(3) - عدم ازعاج الهوست**__\\n__**(4) - الالتزام بجميع القوانين**__' +
+        (alerts ? `\\n__**تنبيهات الرحلة: ${alerts}**__` : '');
+      const sent = await sendPanel(channel, { embeds: [makePanelEmbed(description)] });
+      try {
+        const emoji = await interaction.guild.emojis.fetch(GAMES_EMOJI_ID);
+        if (emoji) await sent.react(emoji);
+      } catch (error) {
+        console.error('تعذر إضافة إيموجي الرحلة:', error.message);
+      }
+      await saveGamesState({ activeTrip: { hostId, assistantId, gmc, gameTime, alerts, messageId: sent.id, channelId: GAMES_START_CHANNEL_ID, startedAt: Date.now() } });
+      await interaction.editReply('تم إعلان بدء الرحلة وتسجيلها كرحلة نشطة.');
+      return;
+    }
+
+    if (interaction.isStringSelectMenu() && interaction.customId === 'games_alert_menu') {
+      const names = { kick_vote: 'تصويت طرد عضو', continue_trip: 'استمرار الرحله', start_trip_alert: 'بداء رحله', admin_alert: 'تنبيه اداري' };
+      await safeReply(interaction, `اخترت: **${names[interaction.values[0]] || 'تنبيه'}**. لم يتم تحديد الإجراء الخاص بهذا النوع بعد.`);
+      return;
+    }
 
     if (interaction.isButton() && interaction.customId === 'activate_member') {
       const modal = new ModalBuilder()
