@@ -1618,7 +1618,7 @@ client.on(Events.InteractionCreate, async interaction => {
       } catch (error) {
         console.error('تعذر إضافة إيموجي الرحلة:', error.message);
       }
-      await saveGamesState({ activeTrip: { hostId, assistantId, gmc, gameTime, alerts, messageId: sent.id, channelId: GAMES_START_CHANNEL_ID, startedAt: Date.now(), startedBy: interaction.user.id } });
+      await saveGamesState({ activeTrip: { hostId, assistantId, gmc, gameTime, alerts, hostName: interaction.member?.displayName || interaction.user.globalName || interaction.user.username, messageId: sent.id, channelId: GAMES_START_CHANNEL_ID, startedAt: Date.now(), startedBy: interaction.user.id } });
       await awardAdminPoints(interaction.user.id, 5, 'إقامة قيم', interaction.user.id);
       await interaction.editReply('تم إعلان بدء الرحلة وتسجيلها كرحلة نشطة، وإضافة 5 نقاط لك.');
       return;
@@ -1666,15 +1666,21 @@ client.on(Events.InteractionCreate, async interaction => {
       }
 
       if (selected === 'start_trip_alert') {
+        const state = await readGamesState();
+        if (!state.activeTrip) {
+          await safeReply(interaction, 'ما فيه رحلة نشطة حاليًا، ما تقدر ترسل إشعار بدء الرحلة.');
+          return;
+        }
         await interaction.deferReply({ ephemeral: true });
         const channel = await client.channels.fetch(GAMES_ALERT_CHANNEL_ID);
         if (!channel || !channel.isTextBased() || !channel.send) {
           await interaction.editReply('تعذر العثور على روم التنبيهات.');
           return;
         }
+        const hostName = state.activeTrip.hostName || 'الهوست';
         const description =
-          '__**اشعار تنبيه بداء رحله**__\n\n' +
-          '__**- التنبيه ( فكينا القيم هوست :)**__\n\n' +
+          '__**اشعار تنبيه بداء رحله**__\\n\\n' +
+          `__**- التنبيه ( فكينا القيم هوست ${hostName} :)**__\\n\\n` +
           '__**- متمنين لكم التوفيق.**__';
         await sendPanel(channel, {
           content: '@everyone',
