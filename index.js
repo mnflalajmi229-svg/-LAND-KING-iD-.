@@ -146,6 +146,8 @@ const GAMES_ALERT_CHANNEL_ID = '1584715432730960013';
 const GAMES_EMOJI_ID = '1580548592480034816';
 const GAMES_STATE_FILE = path.join(DATA_DIR, 'south-games-state.json');
 const TICKET_COUNTER_FILE = path.join(DATA_DIR, 'ticket-counters.json');
+const ADMIN_POINTS_FILE = path.join(DATA_DIR, 'south-admin-points.json');
+const ADMIN_POINTS_ROLE_ID = '1580861654076362854';
 
 // =====================================
 // أدوات عامة
@@ -216,6 +218,78 @@ async function readGamesState() {
 async function saveGamesState(state) {
   await fs.mkdir(DATA_DIR, { recursive: true });
   await fs.writeFile(GAMES_STATE_FILE, JSON.stringify(state, null, 2), 'utf8');
+}
+
+let adminPointsData = { users: {}, transactions: [] };
+
+async function loadAdminPoints() {
+  try {
+    const data = JSON.parse(await fs.readFile(ADMIN_POINTS_FILE, 'utf8'));
+    adminPointsData = {
+      users: data.users && typeof data.users === 'object' ? data.users : {},
+      transactions: Array.isArray(data.transactions) ? data.transactions : []
+    };
+  } catch {
+    await saveAdminPoints();
+  }
+}
+
+async function saveAdminPoints() {
+  await fs.mkdir(DATA_DIR, { recursive: true });
+  await fs.writeFile(ADMIN_POINTS_FILE, JSON.stringify(adminPointsData, null, 2), 'utf8');
+}
+
+function getAdminPoints(userId) {
+  return Number(adminPointsData.users[userId]?.points) || 0;
+}
+
+async function changeAdminPoints({ userId, amount, reason, action, actorId }) {
+  const current = getAdminPoints(userId);
+  const next = action === 'add' ? current + amount : current - amount;
+  if (next < 0) throw new Error('لا يمكن إزالة نقاط أكثر من الرصيد الحالي.');
+
+  adminPointsData.users[userId] = { points: next, updatedAt: Date.now() };
+  adminPointsData.transactions.push({ userId, amount, action, reason, actorId, createdAt: Date.now() });
+  await saveAdminPoints();
+  return next;
+}
+
+async function awardAdminPoints(userId, amount, reason, actorId = 'SYSTEM') {
+  if (!userId) return 0;
+  return changeAdminPoints({ userId, amount, reason, action: 'add', actorId });
+}
+
+function adminPointsPanel() {
+  const menu = new StringSelectMenuBuilder()
+    .setCustomId('admin_points_menu')
+    .setPlaceholder('اختر العملية التي تريد تنفيذها')
+    .addOptions(
+      { label: 'عرض نقاطي', value: 'my_points', emoji: '👤' },
+      { label: 'كشف نقاط إداري', value: 'lookup', emoji: '🔎' },
+      { label: 'إضافة نقاط', value: 'add', emoji: '➕' },
+      { label: 'إزالة نقاط', value: 'remove', emoji: '➖' }
+    );
+  return new ActionRowBuilder().addComponents(menu);
+}
+
+function adminPointsTargetMenu(action) {
+  const menu = new UserSelectMenuBuilder()
+    .setCustomId(`admin_points_target_${action}`)
+    .setPlaceholder('اختر الإداري')
+    .setMinValues(1)
+    .setMaxValues(1);
+  return new ActionRowBuilder().addComponents(menu);
+}
+
+function adminPointsAdjustmentModal(action, targetId) {
+  return twitterModal(
+    `admin_points_adjust_${action}_${targetId}`,
+    action === 'add' ? 'إضافة نقاط إدارية' : 'إزالة نقاط إدارية',
+    [
+      { id: 'amount', label: 'عدد النقاط', max: 7 },
+      { id: 'reason', label: 'سبب التعديل', max: 300, paragraph: true }
+    ]
+  );
 }
 function gamesMainMenu() {
   return new ActionRowBuilder().addComponents(
@@ -327,6 +401,7 @@ function getTicketData(channel) {
     claimer: topic.match(/claimer:(\d+)/)?.[1] || '0',
     status: topic.match(/status:(open|closed)/)?.[1] || 'open',
     evaluation: topic.match(/evaluation:(good|bad)/)?.[1] || '',
+    claimPointsAwarded: topic.match(/claimpoints:(yes|no)/)?.[1] === 'yes',
     membership: topic.match(/membership:([a-z_]+)/)?.[1] || ''
   };
 }
@@ -334,7 +409,8 @@ function getTicketData(channel) {
 function makeTicketTopic(data) {
   let topic =
     `type:${data.type}|owner:${data.owner}|claimer:${data.claimer}` +
-    `|status:${data.status}|evaluation:${data.evaluation || 'none'}`;
+    `|status:${data.status}|evaluation:${data.evaluation || 'none'}` +
+    `|claimpoints:${data.claimPointsAwarded ? 'yes' : 'no'}`;
 
   if (data.membership) {
     topic += `|membership:${data.membership}`;
@@ -870,6 +946,7 @@ async function addTwitterNotification(accountId, text) {
 
 client.once(Events.ClientReady, async () => {
   await loadTwitter();
+  await loadAdminPoints();
   console.log(`SOUTH TOWN BOT جاهز: ${client.user.tag}`);
 });
 
@@ -896,6 +973,22 @@ client.on(Events.MessageCreate, async message => {
   try {
     const hasAdminCommandRole =
       message.member?.roles.cache.has(ADMIN_COMMAND_ROLE_ID);
+
+    // لوحة نقاط الإدارة
+    if (message.content.trim() === '-لوحة-نقاط-اداريه') {
+      const embed = makePanelEmbed(
+        '__**مرحباً بك في نظام نقاط الإدارة لدى SOUTH TOWN.**__\\n\\n' +
+        '__**من خلال القائمة أدناه يمكنك عرض رصيدك أو كشف وإدارة نقاط الإداريين حسب صلاحياتك.**__\\n\\n' +
+        '__**استلام تذكرة: +2 نقطة**__\\n' +
+        '__**إقامة قيم: +5 نقاط**__',
+        '__**SOUTH TOWN | نظام نقاط الإدارة**__'
+      );
+      await sendPanel(message.channel, {
+        embeds: [embed],
+        components: [adminPointsPanel()]
+      });
+      return;
+    }
 
     // إعطاء أو إزالة رتبة
     if (/^ر\s/.test(message.content)) {
@@ -1293,6 +1386,110 @@ client.on(Events.InteractionCreate, async interaction => {
     // =====================================
 
 
+    // =====================================
+    // نظام نقاط الإدارة
+    // =====================================
+
+    if (interaction.isStringSelectMenu() && interaction.customId === 'admin_points_menu') {
+      const selected = interaction.values[0];
+      const member = await getMember(interaction);
+
+      if (selected === 'my_points') {
+        await safeReply(interaction,
+          `__**رصيد نقاطك في SOUTH TOWN**__\\n\\n__**عدد النقاط: ${getAdminPoints(interaction.user.id)}**__`
+        );
+        return;
+      }
+
+      if (!hasRole(member, ADMIN_POINTS_ROLE_ID)) {
+        await safeReply(interaction, 'هذا الخيار مخصص لحاملي رتبة إدارة النقاط فقط.');
+        return;
+      }
+
+      await interaction.reply({
+        content: selected === 'lookup'
+          ? '__**اختر الإداري الذي تريد كشف نقاطه.**__'
+          : selected === 'add'
+            ? '__**اختر الإداري الذي تريد إضافة نقاط له.**__'
+            : '__**اختر الإداري الذي تريد إزالة نقاط منه.**__',
+        components: [adminPointsTargetMenu(selected)],
+        ephemeral: true
+      });
+      return;
+    }
+
+    if (interaction.isUserSelectMenu() && interaction.customId.startsWith('admin_points_target_')) {
+      const action = interaction.customId.replace('admin_points_target_', '');
+      const member = await getMember(interaction);
+      if (!hasRole(member, ADMIN_POINTS_ROLE_ID)) {
+        await safeReply(interaction, 'ما عندك صلاحية استخدام هذا الخيار.');
+        return;
+      }
+
+      const targetId = interaction.values[0];
+      const target = await interaction.guild.members.fetch(targetId).catch(() => null);
+      if (!target) {
+        await safeReply(interaction, 'تعذر العثور على الإداري المحدد.');
+        return;
+      }
+
+      if (action === 'lookup') {
+        await interaction.update({
+          content: `__**كشف نقاط الإداري**__\\n\\n__**الإداري:**__ ${target}\\n__**مجموع النقاط:**__ ${getAdminPoints(targetId)}`,
+          components: []
+        });
+        return;
+      }
+
+      if (action !== 'add' && action !== 'remove') {
+        await safeReply(interaction, 'العملية المحددة غير صحيحة.');
+        return;
+      }
+      await interaction.showModal(adminPointsAdjustmentModal(action, targetId));
+      return;
+    }
+
+    if (interaction.isModalSubmit() && interaction.customId.startsWith('admin_points_adjust_')) {
+      const parts = interaction.customId.split('_');
+      const action = parts[3];
+      const targetId = parts.slice(4).join('_');
+      const member = await getMember(interaction);
+
+      if (!hasRole(member, ADMIN_POINTS_ROLE_ID)) {
+        await safeReply(interaction, 'ما عندك صلاحية تعديل نقاط الإداريين.');
+        return;
+      }
+
+      const amount = Number(interaction.fields.getTextInputValue('amount').trim());
+      const reason = interaction.fields.getTextInputValue('reason').trim();
+      if (!Number.isSafeInteger(amount) || amount <= 0) {
+        await safeReply(interaction, 'اكتب عدد نقاط صحيحاً أكبر من صفر.');
+        return;
+      }
+      if (!reason) {
+        await safeReply(interaction, 'يرجى كتابة سبب تعديل النقاط.');
+        return;
+      }
+
+      const target = await interaction.guild.members.fetch(targetId).catch(() => null);
+      if (!target) {
+        await safeReply(interaction, 'تعذر العثور على الإداري المحدد.');
+        return;
+      }
+
+      try {
+        const total = await changeAdminPoints({
+          userId: targetId, amount, reason, action, actorId: interaction.user.id
+        });
+        await safeReply(interaction,
+          `__**تم ${action === 'add' ? 'إضافة' : 'إزالة'} النقاط بنجاح.**__\\n\\n__**الإداري:**__ ${target}\\n__**التعديل:**__ ${action === 'add' ? '+' : '-'}${amount}\\n__**الرصيد الجديد:**__ ${total}\\n__**السبب:**__ ${reason}`
+        );
+      } catch (error) {
+        await safeReply(interaction, error.message);
+      }
+      return;
+    }
+
     if (interaction.isStringSelectMenu() && interaction.customId === 'games_main_menu') {
       const selected = interaction.values[0];
       if (selected === 'start_trip') {
@@ -1373,8 +1570,9 @@ client.on(Events.InteractionCreate, async interaction => {
       } catch (error) {
         console.error('تعذر إضافة إيموجي الرحلة:', error.message);
       }
-      await saveGamesState({ activeTrip: { hostId, assistantId, gmc, gameTime, alerts, messageId: sent.id, channelId: GAMES_START_CHANNEL_ID, startedAt: Date.now() } });
-      await interaction.editReply('تم إعلان بدء الرحلة وتسجيلها كرحلة نشطة.');
+      await saveGamesState({ activeTrip: { hostId, assistantId, gmc, gameTime, alerts, messageId: sent.id, channelId: GAMES_START_CHANNEL_ID, startedAt: Date.now(), startedBy: interaction.user.id } });
+      await awardAdminPoints(interaction.user.id, 5, 'إقامة قيم', interaction.user.id);
+      await interaction.editReply('تم إعلان بدء الرحلة وتسجيلها كرحلة نشطة، وإضافة 5 نقاط لك.');
       return;
     }
 
@@ -1808,6 +2006,8 @@ client.on(Events.InteractionCreate, async interaction => {
       }
 
       data.claimer = interaction.user.id;
+      const shouldAwardClaimPoints = !data.claimPointsAwarded;
+      data.claimPointsAwarded = true;
 
       await interaction.channel.setTopic(
         makeTicketTopic(data)
@@ -1831,6 +2031,11 @@ client.on(Events.InteractionCreate, async interaction => {
       await sendPanel(interaction.channel, {
         embeds: [embed]
       });
+
+      if (shouldAwardClaimPoints) {
+        await awardAdminPoints(interaction.user.id, 2, 'استلام تذكرة', interaction.user.id);
+        await safeReply(interaction, 'تم استلام التذكرة وإضافة نقطتين إلى رصيدك.');
+      }
 
       return;
     }
