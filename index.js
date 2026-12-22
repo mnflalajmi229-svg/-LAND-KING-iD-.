@@ -1691,6 +1691,26 @@ client.on(Events.InteractionCreate, async interaction => {
         return;
       }
 
+      if (selected === 'admin_alert') {
+        await interaction.deferReply({ ephemeral: true });
+        const channel = await client.channels.fetch(GAMES_ALERT_CHANNEL_ID);
+        if (!channel || !channel.isTextBased() || !channel.send) {
+          await interaction.editReply('تعذر العثور على روم التنبيهات.');
+          return;
+        }
+        const description =
+          '__**اشعار تنبيه اداري**__\n\n' +
+          '__**- التنبيه ()**__\n\n' +
+          '__**- متمنين لكم التوفيق**__';
+        await sendPanel(channel, {
+          content: '@everyone',
+          embeds: [makePanelEmbed(description)],
+          allowedMentions: { parse: ['everyone'] }
+        });
+        await interaction.editReply('تم إرسال إشعار التنبيه الإداري.');
+        return;
+      }
+
       const names = { continue_trip: 'استمرار الرحله', start_trip_alert: 'بداء رحله', admin_alert: 'تنبيه اداري' };
       await safeReply(interaction, `اخترت: **${names[selected] || 'تنبيه'}**. لم يتم تحديد الإجراء الخاص بهذا النوع بعد.`);
       return;
