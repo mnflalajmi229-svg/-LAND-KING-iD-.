@@ -1723,9 +1723,9 @@ client.on(Events.InteractionCreate, async interaction => {
       }
 
       const description =
-        '__**اشعار تنبيه اداري**__\\n\\n' +
-        `__**- التنبيه (${alertText})**__\\n\\n` +
-        '__**- متمنين لكم التوفيق**__';
+        '__**اشعار : تنبيه اداري**__\\n\\n' +
+        `__**التنبيه (${alertText})**__\\n\\n` +
+        '__**متمنين لكم التوفيق**__'
 
       await sendPanel(channel, {
         content: '@everyone',
