@@ -1428,7 +1428,9 @@ client.on(Events.InteractionCreate, async interaction => {
         '__**SOUTH TOWN GAMES**__';
 
       await sendPanel(channel, {
-        embeds: [makePanelEmbed(description)]
+        content: '@everyone',
+        embeds: [makePanelEmbed(description)],
+        allowedMentions: { parse: ['everyone'] }
       });
 
       await interaction.editReply('تم إرسال بانل تصويت طرد اللاعب في روم التنبيهات.');
