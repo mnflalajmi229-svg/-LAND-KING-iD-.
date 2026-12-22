@@ -1653,8 +1653,8 @@ client.on(Events.InteractionCreate, async interaction => {
           return;
         }
         const description =
-          '__**اشعار تنبيه استمرار**__\\n\\n' +
-          '__**11 - التنبيه: ننبهكم اعزائي ركاب الطائرة باستمرار الرحله.**__\\n\\n' +
+          '__**اشعار تنبيه استمرار**__\n\n' +
+          '__**11 - التنبيه: ننبهكم اعزائي ركاب الطائرة باستمرار الرحله.**__\n\n' +
           '__**- متمنين لكم التوفيق.**__';
         await sendPanel(channel, {
           content: '@everyone',
