@@ -1550,8 +1550,8 @@ client.on(Events.InteractionCreate, async interaction => {
       return;
     }
 
-    if (interaction.isButton() && /^identity_(approve|reject)_\\d+$/.test(interaction.customId)) {
-      const [, decision, userId] = interaction.customId.match(/^identity_(approve|reject)_(\\d+)$/);
+    if (interaction.isButton() && /^identity_(approve|reject)_\d+$/.test(interaction.customId)) {
+      const [, decision, userId] = interaction.customId.match(/^identity_(approve|reject)_(\d+)$/);
       const reviewer = await getMember(interaction);
       if (!hasRole(reviewer, ADMIN_POINTS_ROLE_ID)) {
         await safeReply(interaction, 'هذا الزر مخصص للإدارة فقط.');
