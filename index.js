@@ -1676,8 +1676,8 @@ client.on(Events.InteractionCreate, async interaction => {
     }
 
     // متجر IKEA: التنقل بين صفحات المنتجات
-    if (interaction.isButton() && /^ikea_products_(prev|next)_\\d+$/.test(interaction.customId)) {
-      const match = interaction.customId.match(/^ikea_products_(prev|next)_(\\d+)$/);
+    if (interaction.isButton() && /^ikea_products_(prev|next)_\d+$/.test(interaction.customId)) {
+      const match = interaction.customId.match(/^ikea_products_(prev|next)_(\d+)$/);
       const direction = match[1];
       const currentPage = Number(match[2]);
       const nextPage = currentPage + (direction === 'next' ? 1 : -1);
