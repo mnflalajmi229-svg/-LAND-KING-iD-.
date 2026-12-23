@@ -149,6 +149,7 @@ const TICKET_COUNTER_FILE = path.join(DATA_DIR, 'ticket-counters.json');
 const ADMIN_POINTS_FILE = path.join(DATA_DIR, 'south-admin-points.json');
 const ADMIN_POINTS_ROLE_ID = '1580861654076362854';
 const IDENTITY_REVIEW_CHANNEL_ID = '1585225588988313651';
+const IDENTITY_MEMBERSHIP_ROLE_IDS = ['1583610881558839356','1583611072902856907','1583611289287270440','1583611464139284672','1583611779089440819'];
 const IDENTITY_DATA_FILE = path.join(DATA_DIR, 'south-identities.json');
 
 // =====================================
@@ -239,6 +240,30 @@ async function loadIdentities() {
 async function saveIdentities() {
   await fs.mkdir(DATA_DIR, { recursive: true });
   await fs.writeFile(IDENTITY_DATA_FILE, JSON.stringify(identitiesData, null, 2), 'utf8');
+}
+
+function getUserIdentities(userId) {
+  const stored = identitiesData.users[userId];
+  if (!stored) return [];
+  if (!Array.isArray(stored)) {
+    identitiesData.users[userId] = [{ ...stored, id: stored.id || `legacy_${userId}` }];
+  }
+  return identitiesData.users[userId];
+}
+
+function getIdentityLimit(member) {
+  return IDENTITY_MEMBERSHIP_ROLE_IDS.some(roleId => hasRole(member, roleId)) ? 3 : 2;
+}
+
+function identityPicker(customId, placeholder, identities) {
+  return new ActionRowBuilder().addComponents(
+    new StringSelectMenuBuilder().setCustomId(customId).setPlaceholder(placeholder)
+      .addOptions(identities.slice(0, 25).map(identity => ({
+        label: String(identity.name || 'شخصية بدون اسم').slice(0, 100),
+        description: `${identity.status === 'approved' ? 'مقبولة' : identity.status === 'pending' ? 'قيد المراجعة' : 'مرفوضة'}${identity.loggedIn ? ' • مسجل دخول' : ''}`.slice(0, 100),
+        value: identity.id
+      })))
+  );
 }
 
 async function loadAdminPoints() {
@@ -349,15 +374,15 @@ function identitiesMenu() {
   );
 }
 
-function identityReviewButtons(userId) {
+function identityReviewButtons(userId, identityId) {
   return new ActionRowBuilder().addComponents(
     new ButtonBuilder()
-      .setCustomId(`identity_approve_${userId}`)
+      .setCustomId(`identity_approve_${userId}_${identityId}`)
       .setLabel('قبول')
       .setEmoji('✅')
       .setStyle(ButtonStyle.Success),
     new ButtonBuilder()
-      .setCustomId(`identity_reject_${userId}`)
+      .setCustomId(`identity_reject_${userId}_${identityId}`)
       .setLabel('رفض')
       .setEmoji('❌')
       .setStyle(ButtonStyle.Danger)
@@ -994,6 +1019,7 @@ client.once(Events.ClientReady, async () => {
   await loadTwitter();
   await loadAdminPoints();
   await loadIdentities();
+  await loadIdentities();
   console.log(`SOUTH TOWN BOT جاهز: ${client.user.tag}`);
 });
 
@@ -1456,92 +1482,110 @@ client.on(Events.InteractionCreate, async interaction => {
       const selected = interaction.values[0];
 
       if (selected === 'create_identity') {
-        const existing = identitiesData.users[interaction.user.id];
-        if (existing && ['pending', 'approved'].includes(existing.status)) {
-          await safeReply(interaction, existing.status === 'pending'
-            ? 'طلب هويتك قيد المراجعة بالفعل.'
-            : 'لديك هوية مقبولة بالفعل.');
+        const member = await getMember(interaction);
+        const identities = getUserIdentities(interaction.user.id);
+        const limit = getIdentityLimit(member);
+        const active = identities.filter(item => ['pending', 'approved'].includes(item.status));
+        if (active.some(item => item.status === 'pending')) {
+          await safeReply(interaction, 'عندك طلب شخصية قيد المراجعة. انتظر قرار الإدارة قبل إنشاء شخصية أخرى.');
           return;
         }
-
-        await interaction.showModal(twitterModal(
-          'identity_create_modal',
-          'إنشاء شخصية جديدة',
-          [
-            { id: 'identity_name', label: 'اسم الشخصية', max: 60 },
-            { id: 'identity_age', label: 'العمر', max: 3 },
-            { id: 'identity_nationality', label: 'الجنسية', max: 40 },
-            { id: 'identity_birthdate', label: 'تاريخ الميلاد', max: 30, placeholder: 'مثال: 2000/01/25' }
-          ]
-        ));
+        if (active.length >= limit) {
+          await safeReply(interaction, `وصلت للحد المسموح لك وهو **${limit} شخصيات**.`);
+          return;
+        }
+        await interaction.showModal(twitterModal('identity_create_modal', 'إنشاء شخصية جديدة', [
+          { id: 'identity_name', label: 'اسم الشخصية', max: 60 },
+          { id: 'identity_age', label: 'العمر', max: 3 },
+          { id: 'identity_nationality', label: 'الجنسية', max: 40 },
+          { id: 'identity_birthdate', label: 'تاريخ الميلاد', max: 30, placeholder: 'مثال: 2000/01/25' }
+        ]));
         return;
       }
 
-      const identity = identitiesData.users[interaction.user.id];
+      const identities = getUserIdentities(interaction.user.id);
+      if (!identities.length) {
+        await safeReply(interaction, 'ما عندك أي شخصية مسجلة حالياً. اختر إنشاء شخصية للبدء.');
+        return;
+      }
 
       if (selected === 'identity_login') {
-        if (!identity || identity.status !== 'approved') {
+        const choices = identities.filter(item => item.status === 'approved');
+        if (!choices.length) {
           await safeReply(interaction, 'ما عندك شخصية مقبولة. أنشئ شخصية وانتظر موافقة الإدارة أولاً.');
           return;
         }
-        if (identity.loggedIn) {
-          await safeReply(interaction, `شخصيتك **${identity.name}** مسجل دخولها بالفعل.`);
-          return;
-        }
-
-        identity.loggedIn = true;
-        identity.loggedInAt = Date.now();
-        await saveIdentities();
-        await safeReply(interaction,
-          '__**تم تسجيل دخول شخصيتك بنجاح.**__\n' +
-          `__**الشخصية:**__ ${identity.name}\n` +
-          '__**تقدر الآن تستخدم لوحات الرول بلاي أثناء الرحلة.**__'
-        );
+        await interaction.reply({ content: '__**اختر الشخصية التي تريد تسجيل الدخول بها:**__', components: [identityPicker('identity_login_pick', 'اختر شخصيتك', choices)], ephemeral: true });
         return;
       }
 
       if (selected === 'identity_logout') {
-        if (!identity || identity.status !== 'approved') {
-          await safeReply(interaction, 'ما عندك شخصية مقبولة حتى تسجل خروجها.');
+        const choices = identities.filter(item => item.status === 'approved' && item.loggedIn);
+        if (!choices.length) {
+          await safeReply(interaction, 'ما عندك أي شخصية مسجلة دخول حالياً.');
           return;
         }
-        if (!identity.loggedIn) {
-          await safeReply(interaction, 'شخصيتك مسجلة خروج بالفعل.');
-          return;
-        }
+        await interaction.reply({ content: '__**اختر الشخصية التي تريد تسجيل الخروج منها:**__', components: [identityPicker('identity_logout_pick', 'اختر شخصيتك', choices)], ephemeral: true });
+        return;
+      }
 
+      if (selected === 'view_identities') {
+        await interaction.reply({ content: '__**اختر الشخصية التي تريد عرض بياناتها:**__', components: [identityPicker('identity_view_pick', 'اختر شخصية', identities)], ephemeral: true });
+        return;
+      }
+      await safeReply(interaction, 'الخيار المحدد غير معروف.');
+      return;
+    }
+
+    if (interaction.isStringSelectMenu() && ['identity_login_pick','identity_logout_pick','identity_view_pick'].includes(interaction.customId)) {
+      const identity = getUserIdentities(interaction.user.id).find(item => item.id === interaction.values[0]);
+      if (!identity) {
+        await safeReply(interaction, 'لم يتم العثور على الشخصية. افتح القائمة من جديد.');
+        return;
+      }
+      if (interaction.customId === 'identity_login_pick') {
+        if (identity.status !== 'approved') {
+          await safeReply(interaction, 'لا يمكن تسجيل الدخول إلا بشخصية مقبولة من الإدارة.');
+          return;
+        }
+        if (identity.loggedIn) {
+          await safeReply(interaction, `شخصية **${identity.name}** مسجلة دخول بالفعل.`);
+          return;
+        }
+        identity.loggedIn = true;
+        identity.loggedInAt = Date.now();
+        await saveIdentities();
+        await safeReply(interaction, `__**تم تسجيل دخول شخصية ${identity.name} بنجاح.**__
+__**تقدر الآن تستخدم لوحات الرول بلاي أثناء الرحلة.**__`);
+        return;
+      }
+      if (interaction.customId === 'identity_logout_pick') {
+        if (!identity.loggedIn) {
+          await safeReply(interaction, 'هذه الشخصية مسجلة خروج بالفعل.');
+          return;
+        }
         identity.loggedIn = false;
         identity.loggedOutAt = Date.now();
         await saveIdentities();
         await safeReply(interaction, `__**تم تسجيل خروج شخصية ${identity.name} بنجاح.**__`);
         return;
       }
+      const labels = { pending: 'قيد المراجعة', approved: 'مقبولة', rejected: 'مرفوضة' };
+      const details = '__**بيانات الشخصية في SOUTH TOWN**__
 
-      if (selected === 'view_identities') {
-        if (!identity) {
-          await safeReply(interaction, 'ما عندك أي شخصية مسجلة حالياً. اختر إنشاء شخصية للبدء.');
-          return;
-        }
-
-        const statusLabels = {
-          pending: 'قيد المراجعة',
-          approved: 'مقبولة',
-          rejected: 'مرفوضة'
-        };
-        const loginLabel = identity.loggedIn ? 'مسجل دخول' : 'مسجل خروج';
-        const description =
-          '__**شخصياتك في SOUTH TOWN**__\n\n' +
-          `__**اسم الشخصية:**__ ${identity.name}\n` +
-          `__**العمر:**__ ${identity.age}\n` +
-          `__**الجنسية:**__ ${identity.nationality}\n` +
-          `__**تاريخ الميلاد:**__ ${identity.birthdate}\n` +
-          `__**حالة الهوية:**__ ${statusLabels[identity.status] || identity.status}\n` +
-          (identity.status === 'approved' ? `__**حالة الدخول:**__ ${loginLabel}` : '');
-        await safeReply(interaction, description);
-        return;
-      }
-
-      await safeReply(interaction, 'الخيار المحدد غير معروف.'); 
+' +
+        `__**اسم الشخصية:**__ ${identity.name}
+` +
+        `__**العمر:**__ ${identity.age}
+` +
+        `__**الجنسية:**__ ${identity.nationality}
+` +
+        `__**تاريخ الميلاد:**__ ${identity.birthdate}
+` +
+        `__**حالة الهوية:**__ ${labels[identity.status] || identity.status}
+` +
+        (identity.status === 'approved' ? `__**حالة الدخول:**__ ${identity.loggedIn ? 'مسجل دخول' : 'مسجل خروج'}` : '');
+      await safeReply(interaction, details);
       return;
     }
 
@@ -1557,11 +1601,16 @@ client.on(Events.InteractionCreate, async interaction => {
         return;
       }
 
-      const existing = identitiesData.users[interaction.user.id];
-      if (existing && ['pending', 'approved'].includes(existing.status)) {
-        await safeReply(interaction, existing.status === 'pending'
-          ? 'طلب هويتك قيد المراجعة بالفعل.'
-          : 'لديك هوية مقبولة بالفعل.');
+      const member = await getMember(interaction);
+      const identities = getUserIdentities(interaction.user.id);
+      const limit = getIdentityLimit(member);
+      const active = identities.filter(item => ['pending', 'approved'].includes(item.status));
+      if (active.some(item => item.status === 'pending')) {
+        await safeReply(interaction, 'عندك طلب شخصية قيد المراجعة. انتظر قرار الإدارة.');
+        return;
+      }
+      if (active.length >= limit) {
+        await safeReply(interaction, `وصلت للحد المسموح لك وهو **${limit} شخصيات**.`);
         return;
       }
 
@@ -1571,7 +1620,8 @@ client.on(Events.InteractionCreate, async interaction => {
         return;
       }
 
-      identitiesData.users[interaction.user.id] = {
+      const identity = {
+        id: crypto.randomUUID(),
         userId: interaction.user.id,
         name,
         age,
@@ -1580,8 +1630,11 @@ client.on(Events.InteractionCreate, async interaction => {
         status: 'pending',
         submittedAt: Date.now(),
         reviewedBy: null,
-        reviewedAt: null
+        reviewedAt: null,
+        loggedIn: false
       };
+      identities.push(identity);
+      identitiesData.users[interaction.user.id] = identities;
       await saveIdentities();
 
       const embed = makePanelEmbed(
@@ -1597,10 +1650,10 @@ client.on(Events.InteractionCreate, async interaction => {
       try {
         await sendPanel(reviewChannel, {
           embeds: [embed],
-          components: [identityReviewButtons(interaction.user.id)]
+          components: [identityReviewButtons(interaction.user.id, identity.id)]
         });
       } catch (error) {
-        delete identitiesData.users[interaction.user.id];
+        identitiesData.users[interaction.user.id] = identities.filter(item => item.id !== identity.id);
         await saveIdentities();
         throw error;
       }
@@ -1609,15 +1662,15 @@ client.on(Events.InteractionCreate, async interaction => {
       return;
     }
 
-    if (interaction.isButton() && /^identity_(approve|reject)_\d+$/.test(interaction.customId)) {
-      const [, decision, userId] = interaction.customId.match(/^identity_(approve|reject)_(\d+)$/);
+    if (interaction.isButton() && /^identity_(approve|reject)_\d+_[A-Za-z0-9_-]+$/.test(interaction.customId)) {
+      const [, decision, userId, identityId] = interaction.customId.match(/^identity_(approve|reject)_(\d+)_([A-Za-z0-9_-]+)$/);
       const reviewer = await getMember(interaction);
       if (!hasRole(reviewer, ADMIN_POINTS_ROLE_ID)) {
         await safeReply(interaction, 'هذا الزر مخصص للإدارة فقط.');
         return;
       }
 
-      const identity = identitiesData.users[userId];
+      const identity = getUserIdentities(userId).find(item => item.id === identityId);
       if (!identity || identity.status !== 'pending') {
         await safeReply(interaction, 'تمت مراجعة هذا الطلب مسبقًا أو لم يعد موجودًا.');
         return;
