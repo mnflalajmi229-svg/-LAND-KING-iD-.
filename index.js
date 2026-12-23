@@ -1391,6 +1391,43 @@ client.on(Events.MessageCreate, async message => {
       return;
     }
 
+    // لوحة الإسعاف والإنعاش
+    if (message.content.trim() === '-لوحة-اسعاف') {
+      const embed = makePanelEmbed(
+        '__**Resuscitation System**__\n' +
+        '__**نظام الإنعاش والإسعاف**__\n' +
+        '__**Resuscitation System**__\n\n' +
+        '__**- من خلال هذا النظام يمكنك اختيار طريقة الإنعاش المناسبة من بين الخيارات المتاحة أدناه حيث يتاح لك تحديد نوع الإجراء الذي ترغب في تنفيذه وفقاً للحالة المطلوبة داخل المدينة، ويرجى قراءة الخيارات والتأكد من اختيار الطريقة الصحيحة قبل المتابعة لضمان تنفيذ الطلب بالشكل المطلوب.**__\n\n' +
+        '__**From this system you can select the appropriate resuscitation method from the available options below and choose the method that matches the required procedure before proceeding.**__'
+      );
+
+      const menu = new ActionRowBuilder().addComponents(
+        new StringSelectMenuBuilder()
+          .setCustomId('resuscitation_menu')
+          .setPlaceholder('اختر الخدمة المطلوبة')
+          .addOptions(
+            {
+              label: 'إنعاش',
+              description: 'تأكيد إنعاش العضو',
+              value: 'resuscitate',
+              emoji: '❤️'
+            },
+            {
+              label: 'تحلل',
+              description: 'تأكيد التحلل',
+              value: 'decompose',
+              emoji: '🕊️'
+            }
+          )
+      );
+
+      await sendPanel(message.channel, {
+        embeds: [embed],
+        components: [menu]
+      });
+      return;
+    }
+
     // لوحة IKEA
     if (message.content.trim() === '-لوحة-ايكيا') {
       const embed = makePanelEmbed(
@@ -1649,6 +1686,32 @@ client.on(Events.InteractionCreate, async interaction => {
       await safeReply(interaction, `تمت إضافة المنتج **${product.name}** إلى قائمة متجر IKEA بنجاح.\nالسعر: **${product.price}**`);
       return;
     }
+    // لوحة الإسعاف: الردود الخاصة بالعضو
+    if (interaction.isStringSelectMenu() && interaction.customId === 'resuscitation_menu') {
+      const selected = interaction.values[0];
+
+      if (selected === 'resuscitate') {
+        const embed = makePanelEmbed(
+          '__**عزيزي العضو، تم إنعاشك بنجاح، الحمدلله على سلامتك.**__\n\n' +
+          '__**نتمنى لكم الصحة.**__'
+        );
+
+        await interaction.reply({ embeds: [embed], ephemeral: true });
+        return;
+      }
+
+      if (selected === 'decompose') {
+        const embed = makePanelEmbed(
+          '__**عزيزي العضو، لقد تم تحللك بنجاح.**__\n\n' +
+          '__**سيتم ربط إزالة جميع أغراض الحقيبة عند تجهيز نظام الحقيبة.**__\n\n' +
+          '__**نتمنى لكم الصحة.**__'
+        );
+
+        await interaction.reply({ embeds: [embed], ephemeral: true });
+        return;
+      }
+    }
+
     // متجر IKEA: فتح قائمة المنتجات
     if (interaction.isStringSelectMenu() && interaction.customId === 'ikea_store_menu') {
       if (interaction.values[0] !== 'ikea') return;
