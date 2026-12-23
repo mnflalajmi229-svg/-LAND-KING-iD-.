@@ -1570,9 +1570,7 @@ __**تقدر الآن تستخدم لوحات الرول بلاي أثناء ا�
         return;
       }
       const labels = { pending: 'قيد المراجعة', approved: 'مقبولة', rejected: 'مرفوضة' };
-      const details = '__**بيانات الشخصية في SOUTH TOWN**__
-
-' +
+      const details = '__**بيانات الشخصية في SOUTH TOWN**__\n\n' +
         `__**اسم الشخصية:**__ ${identity.name}
 ` +
         `__**العمر:**__ ${identity.age}
