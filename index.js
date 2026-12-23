@@ -1526,12 +1526,12 @@ client.on(Events.InteractionCreate, async interaction => {
       await saveIdentities();
 
       const embed = makePanelEmbed(
-        '__**طلب إنشاء هوية جديدة**__\\n\\n' +
-        `__**العضو:**__ <@${interaction.user.id}>\\n` +
-        `__**اسم الشخصية:**__ ${name}\\n` +
-        `__**العمر:**__ ${age}\\n` +
-        `__**الجنسية:**__ ${nationality}\\n` +
-        `__**تاريخ الميلاد:**__ ${birthdate}\\n\\n` +
+        '__**طلب إنشاء هوية جديدة**__\n\n' +
+        `__**العضو:**__ <@${interaction.user.id}>\n` +
+        `__**اسم الشخصية:**__ ${name}\n` +
+        `__**العمر:**__ ${age}\n` +
+        `__**الجنسية:**__ ${nationality}\n` +
+        `__**تاريخ الميلاد:**__ ${birthdate}\n\n` +
         '__**يرجى مراجعة البيانات واختيار قبول أو رفض.**__'
       );
 
