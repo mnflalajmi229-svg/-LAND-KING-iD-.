@@ -360,6 +360,34 @@ function gamesAlertMenu() {
   );
 }
 
+function bagMenu() {
+  return new ActionRowBuilder().addComponents(
+    new StringSelectMenuBuilder()
+      .setCustomId('bag_menu')
+      .setPlaceholder('اختر الخدمة المطلوبة من الحقيبة')
+      .addOptions(
+        {
+          label: 'إظهار الأغراض',
+          description: 'لعرض الأغراض اللي معك اضغط هنا.',
+          value: 'show_items',
+          emoji: '🎒'
+        },
+        {
+          label: 'إعطاء شخص',
+          description: 'لإعطاء شخص غرض من حقيبتك.',
+          value: 'give_item',
+          emoji: '🎁'
+        },
+        {
+          label: 'استخدام عنصر',
+          description: 'لاستخدام عنصر من حقيبتك.',
+          value: 'use_item',
+          emoji: '🧰'
+        }
+      )
+  );
+}
+
 function identitiesMenu() {
   return new ActionRowBuilder().addComponents(
     new StringSelectMenuBuilder()
@@ -1258,6 +1286,20 @@ client.on(Events.MessageCreate, async message => {
       await sendPanel(message.channel, {
         embeds: [embed],
         components: [identitiesMenu()]
+      });
+      return;
+    }
+
+    // لوحة الحقيبة
+    if (message.content.trim() === '-لوحة-الحقيقة') {
+      const embed = makePanelEmbed(
+        '__**مرحبا بك داخل لوحة الحَقيبة لدى ساوث تاون.**__\\n\\n' +
+        '__**- مِن هُنا تقدر تعرض أغراضك وتعطيها لأي شخص وتستخدم العناصر الي معك.**__'
+      );
+
+      await sendPanel(message.channel, {
+        embeds: [embed],
+        components: [bagMenu()]
       });
       return;
     }
