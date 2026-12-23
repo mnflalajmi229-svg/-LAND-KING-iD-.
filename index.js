@@ -1293,7 +1293,7 @@ client.on(Events.MessageCreate, async message => {
     // لوحة الحقيبة
     if (message.content.trim() === '-لوحة-الحقيقة') {
       const embed = makePanelEmbed(
-        '__**مرحبا بك داخل لوحة الحَقيبة لدى ساوث تاون.**__\\n\\n' +
+        '__**مرحبا بك داخل لوحة الحَقيبة لدى ساوث تاون.**__\n\n' +
         '__**- مِن هُنا تقدر تعرض أغراضك وتعطيها لأي شخص وتستخدم العناصر الي معك.**__'
       );
 
@@ -1728,11 +1728,11 @@ __**تقدر الآن تستخدم لوحات الرول بلاي أثناء ا�
       await saveIdentities();
 
       const statusText = decision === 'approve'
-        ? `__**تم قبول الهوية بواسطة:**__ <@${interaction.user.id}>\\n__**حصل الإداري على نقطتين.**__`
+        ? `__**تم قبول الهوية بواسطة:**__ <@${interaction.user.id}>\n__**حصل الإداري على نقطتين.**__`
         : `__**تم رفض الهوية بواسطة:**__ <@${interaction.user.id}>`;
 
       const updatedEmbed = EmbedBuilder.from(interaction.message.embeds[0])
-        .setDescription(interaction.message.embeds[0].description + '\\n\\n' + statusText)
+        .setDescription(interaction.message.embeds[0].description + '\n\n' + statusText)
         .setColor(decision === 'approve' ? '#18A558' : '#D60000');
 
       await interaction.editReply({ embeds: [updatedEmbed], components: [] });
@@ -1887,7 +1887,7 @@ __**تقدر الآن تستخدم لوحات الرول بلاي أثناء ا�
           await interaction.editReply('تعذر العثور على روم التنبيهات.');
           return;
         }
-        const description = '__**• South town, Close -**__\\n__**- South Town Games**__\\n\\nاعزائي اعضاء ساوث تاون نود إعلامكم بحدوث إعصار بالمدينة، وللحفاظ على سلامتكم يرجى من الجميع المسافرة والخروج من الرحلة، وشكرًا لكم.';
+        const description = '__**• South town, Close -**__\n__**- South Town Games**__\n\nاعزائي اعضاء ساوث تاون نود إعلامكم بحدوث إعصار بالمدينة، وللحفاظ على سلامتكم يرجى من الجميع المسافرة والخروج من الرحلة، وشكرًا لكم.';
         await sendPanel(channel, {
           content: '@everyone',
           embeds: [makePanelEmbed(description)],
