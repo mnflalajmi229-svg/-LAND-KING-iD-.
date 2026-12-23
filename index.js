@@ -1019,7 +1019,6 @@ client.once(Events.ClientReady, async () => {
   await loadTwitter();
   await loadAdminPoints();
   await loadIdentities();
-  await loadIdentities();
   console.log(`SOUTH TOWN BOT جاهز: ${client.user.tag}`);
 });
 
