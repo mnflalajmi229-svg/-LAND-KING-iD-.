@@ -1662,15 +1662,15 @@ __**تقدر الآن تستخدم لوحات الرول بلاي أثناء ا�
       return;
     }
 
-    if (interaction.isButton() && /^identity_(approve|reject)_\d+_[A-Za-z0-9_-]+$/.test(interaction.customId)) {
-      const [, decision, userId, identityId] = interaction.customId.match(/^identity_(approve|reject)_(\d+)_([A-Za-z0-9_-]+)$/);
+    if (interaction.isButton() && /^identity_(approve|reject)_\d+(?:_[A-Za-z0-9_-]+)?$/.test(interaction.customId)) {
+      const [, decision, userId, identityId] = interaction.customId.match(/^identity_(approve|reject)_(\d+)(?:_([A-Za-z0-9_-]+))?$/);
       const reviewer = await getMember(interaction);
       if (!hasRole(reviewer, ADMIN_POINTS_ROLE_ID)) {
         await safeReply(interaction, 'هذا الزر مخصص للإدارة فقط.');
         return;
       }
 
-      const identity = getUserIdentities(userId).find(item => item.id === identityId);
+      const identity = getUserIdentities(userId).find(item => identityId ? item.id === identityId : item.status === 'pending');
       if (!identity || identity.status !== 'pending') {
         await safeReply(interaction, 'تمت مراجعة هذا الطلب مسبقًا أو لم يعد موجودًا.');
         return;
