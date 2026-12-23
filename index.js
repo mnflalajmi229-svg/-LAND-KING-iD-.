@@ -9,7 +9,7 @@ const {
   Client, GatewayIntentBits, EmbedBuilder, ActionRowBuilder,
   ButtonBuilder, ButtonStyle, ModalBuilder, TextInputBuilder,
   TextInputStyle, StringSelectMenuBuilder, UserSelectMenuBuilder,
-  ChannelType, PermissionFlagsBits, Events
+  ChannelType, PermissionFlagsBits, Events, REST, Routes
 } = require('discord.js');
 
 // =====================================
@@ -1047,6 +1047,41 @@ client.once(Events.ClientReady, async () => {
   await loadTwitter();
   await loadAdminPoints();
   await loadIdentities();
+
+  try {
+    const rest = new REST({ version: '10' }).setToken(process.env.TOKEN);
+    await rest.put(Routes.applicationCommands(client.user.id), {
+      body: [{
+        name: 'ايكيا',
+        description: 'نشر منتج جديد في ساوث تاون',
+        type: 1,
+        options: [
+          {
+            type: 3,
+            name: 'product_name',
+            description: 'اسم المنتج',
+            required: true
+          },
+          {
+            type: 3,
+            name: 'product_description',
+            description: 'وصف المنتج',
+            required: true
+          },
+          {
+            type: 3,
+            name: 'image_url',
+            description: 'رابط صورة المنتج',
+            required: true
+          }
+        ]
+      }]
+    });
+    console.log('تم تسجيل أمر /ايكيا بنجاح.');
+  } catch (error) {
+    console.error('تعذر تسجيل أمر /ايكيا:', error);
+  }
+
   console.log(`SOUTH TOWN BOT جاهز: ${client.user.tag}`);
 });
 
@@ -1474,6 +1509,46 @@ client.on(Events.MessageCreate, async message => {
 
 client.on(Events.InteractionCreate, async interaction => {
   try {
+    if (interaction.isChatInputCommand() && interaction.commandName === 'ايكيا') {
+      const member = await getMember(interaction);
+      if (!hasRole(member, ADMIN_POINTS_ROLE_ID)) {
+        await safeReply(interaction, 'ما عندك صلاحية استخدام هذا الأمر.');
+        return;
+      }
+
+      const productName = interaction.options.getString('product_name', true).trim();
+      const productDescription = interaction.options.getString('product_description', true).trim();
+      const imageUrl = interaction.options.getString('image_url', true).trim();
+
+      let parsedImageUrl;
+      try {
+        parsedImageUrl = new URL(imageUrl);
+      } catch {
+        await safeReply(interaction, 'رابط الصورة غير صحيح.');
+        return;
+      }
+
+      if (parsedImageUrl.protocol !== 'https:') {
+        await safeReply(interaction, 'رابط الصورة يجب أن يبدأ بـ https://');
+        return;
+      }
+
+      if (!productName || !productDescription) {
+        await safeReply(interaction, 'يرجى كتابة اسم المنتج ووصفه.');
+        return;
+      }
+
+      const productEmbed = new EmbedBuilder()
+        .setColor('#D60000')
+        .setTitle(productName.slice(0, 256))
+        .setDescription(productDescription.slice(0, 4000))
+        .setImage(imageUrl)
+        .setFooter({ text: '© SOUTH TOWN | IKEA' });
+
+      await interaction.channel.send({ embeds: [productEmbed] });
+      await safeReply(interaction, 'تم نشر المنتج بنجاح.');
+      return;
+    }
     // =====================================
     // طلب عضويات المتجر
     // =====================================
