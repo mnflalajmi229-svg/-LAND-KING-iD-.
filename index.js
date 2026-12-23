@@ -151,6 +151,7 @@ const ADMIN_POINTS_ROLE_ID = '1580861654076362854';
 const IDENTITY_REVIEW_CHANNEL_ID = '1585225588988313651';
 const IDENTITY_MEMBERSHIP_ROLE_IDS = ['1583610881558839356','1583611072902856907','1583611289287270440','1583611464139284672','1583611779089440819'];
 const IDENTITY_DATA_FILE = path.join(DATA_DIR, 'south-identities.json');
+const IKEA_DATA_FILE = path.join(DATA_DIR, 'south-ikea-products.json');
 
 // =====================================
 // أدوات عامة
@@ -225,6 +226,64 @@ async function saveGamesState(state) {
 
 let adminPointsData = { users: {}, transactions: [] };
 let identitiesData = { users: {} };
+let ikeaProducts = [];
+
+async function loadIkeaProducts() {
+  try {
+    const data = JSON.parse(await fs.readFile(IKEA_DATA_FILE, 'utf8'));
+    ikeaProducts = Array.isArray(data.products) ? data.products : [];
+  } catch {
+    ikeaProducts = [];
+    await saveIkeaProducts();
+  }
+}
+
+async function saveIkeaProducts() {
+  await fs.mkdir(DATA_DIR, { recursive: true });
+  await fs.writeFile(IKEA_DATA_FILE, JSON.stringify({ products: ikeaProducts }, null, 2), 'utf8');
+}
+
+function ikeaProductMenu(page = 0) {
+  const pageSize = 25;
+  const totalPages = Math.max(1, Math.ceil(ikeaProducts.length / pageSize));
+  const safePage = Math.min(Math.max(0, page), totalPages - 1);
+  const products = ikeaProducts.slice(safePage * pageSize, (safePage + 1) * pageSize);
+  const rows = [];
+
+  if (products.length) {
+    const menu = new StringSelectMenuBuilder()
+      .setCustomId('ikea_product_pick')
+      .setPlaceholder('اختر المنتج الذي تريد مشاهدته')
+      .addOptions(products.map(product => ({
+        label: String(product.name || 'منتج بدون اسم').slice(0, 100),
+        description: String(product.price || 'بدون سعر').slice(0, 100),
+        value: product.id
+      })));
+    rows.push(new ActionRowBuilder().addComponents(menu));
+  }
+
+  if (totalPages > 1) {
+    rows.push(new ActionRowBuilder().addComponents(
+      new ButtonBuilder()
+        .setCustomId(`ikea_products_prev_${safePage}`)
+        .setLabel('السابق')
+        .setStyle(ButtonStyle.Secondary)
+        .setDisabled(safePage === 0),
+      new ButtonBuilder()
+        .setCustomId(`ikea_products_next_${safePage}`)
+        .setLabel('التالي')
+        .setStyle(ButtonStyle.Secondary)
+        .setDisabled(safePage >= totalPages - 1)
+    ));
+  }
+
+  return {
+    content: products.length
+      ? `__**منتجات IKEA | الصفحة ${safePage + 1} من ${totalPages}**__\nاختر منتجاً لعرض تفاصيله.`
+      : '__**لا توجد منتجات مضافة إلى متجر IKEA حالياً.**__',
+    components: rows
+  };
+}
 
 async function loadIdentities() {
   try {
@@ -1047,6 +1106,7 @@ client.once(Events.ClientReady, async () => {
   await loadTwitter();
   await loadAdminPoints();
   await loadIdentities();
+  await loadIkeaProducts();
 
   try {
     const rest = new REST({ version: '10' }).setToken(process.env.TOKEN);
@@ -1072,6 +1132,12 @@ client.once(Events.ClientReady, async () => {
             type: 3,
             name: 'image_url',
             description: 'رابط صورة المنتج',
+            required: true
+          },
+          {
+            type: 3,
+            name: 'product_price',
+            description: 'سعر المنتج',
             required: true
           }
         ]
@@ -1325,6 +1391,34 @@ client.on(Events.MessageCreate, async message => {
       return;
     }
 
+    // لوحة IKEA
+    if (message.content.trim() === '-لوحة-ايكيا') {
+      const embed = makePanelEmbed(
+        '__**نظام المتاجر**__\n' +
+        '__**IKEA System**__\n\n' +
+        '__**من خلال القائمة أدناه يمكنك التسوق من IKEA**__\n' +
+        '__**Shop with IKEA**__'
+      );
+
+      const menu = new ActionRowBuilder().addComponents(
+        new StringSelectMenuBuilder()
+          .setCustomId('ikea_store_menu')
+          .setPlaceholder('اختر المتجر')
+          .addOptions({
+            label: 'IKEA',
+            description: 'تصفح منتجات متجر IKEA',
+            value: 'ikea',
+            emoji: '🛒'
+          })
+      );
+
+      await sendPanel(message.channel, {
+        embeds: [embed],
+        components: [menu]
+      });
+      return;
+    }
+
     // لوحة الحقيبة
     if (message.content.trim() === '-لوحة-الحقيقة') {
       const embed = makePanelEmbed(
@@ -1519,6 +1613,7 @@ client.on(Events.InteractionCreate, async interaction => {
       const productName = interaction.options.getString('product_name', true).trim();
       const productDescription = interaction.options.getString('product_description', true).trim();
       const imageUrl = interaction.options.getString('image_url', true).trim();
+      const productPrice = interaction.options.getString('product_price', true).trim();
 
       let parsedImageUrl;
       try {
@@ -1533,22 +1628,63 @@ client.on(Events.InteractionCreate, async interaction => {
         return;
       }
 
-      if (!productName || !productDescription) {
-        await safeReply(interaction, 'يرجى كتابة اسم المنتج ووصفه.');
+      if (!productName || !productDescription || !productPrice) {
+        await safeReply(interaction, 'يرجى تعبئة اسم المنتج ووصفه وسعره.');
         return;
       }
 
-      const productEmbed = new EmbedBuilder()
-        .setColor('#D60000')
-        .setTitle(productName.slice(0, 256))
-        .setDescription(productDescription.slice(0, 4000))
-        .setImage(imageUrl)
-        .setFooter({ text: '© SOUTH TOWN | IKEA' });
+      const product = {
+        id: crypto.randomUUID(),
+        name: productName.slice(0, 100),
+        description: productDescription.slice(0, 4000),
+        imageUrl,
+        price: productPrice.slice(0, 100),
+        addedBy: interaction.user.id,
+        addedAt: Date.now()
+      };
 
-      await interaction.channel.send({ embeds: [productEmbed] });
-      await safeReply(interaction, 'تم نشر المنتج بنجاح.');
+      ikeaProducts.push(product);
+      await saveIkeaProducts();
+
+      await safeReply(interaction, `تمت إضافة المنتج **${product.name}** إلى قائمة متجر IKEA بنجاح.\nالسعر: **${product.price}**`);
       return;
     }
+    // متجر IKEA: فتح قائمة المنتجات
+    if (interaction.isStringSelectMenu() && interaction.customId === 'ikea_store_menu') {
+      if (interaction.values[0] !== 'ikea') return;
+      await interaction.reply({ ...ikeaProductMenu(0), ephemeral: true });
+      return;
+    }
+
+    // متجر IKEA: اختيار منتج وعرض تفاصيله
+    if (interaction.isStringSelectMenu() && interaction.customId === 'ikea_product_pick') {
+      const product = ikeaProducts.find(item => item.id === interaction.values[0]);
+      if (!product) {
+        await safeReply(interaction, 'هذا المنتج لم يعد موجوداً في المتجر.');
+        return;
+      }
+
+      const embed = new EmbedBuilder()
+        .setColor('#D60000')
+        .setTitle(product.name)
+        .setDescription(`${product.description}\n\n**السعر: ${product.price}**`)
+        .setImage(product.imageUrl)
+        .setFooter({ text: '© SOUTH TOWN | IKEA' });
+
+      await interaction.reply({ embeds: [embed], ephemeral: true });
+      return;
+    }
+
+    // متجر IKEA: التنقل بين صفحات المنتجات
+    if (interaction.isButton() && /^ikea_products_(prev|next)_\\d+$/.test(interaction.customId)) {
+      const match = interaction.customId.match(/^ikea_products_(prev|next)_(\\d+)$/);
+      const direction = match[1];
+      const currentPage = Number(match[2]);
+      const nextPage = currentPage + (direction === 'next' ? 1 : -1);
+      await interaction.update(ikeaProductMenu(nextPage));
+      return;
+    }
+
     // =====================================
     // طلب عضويات المتجر
     // =====================================
