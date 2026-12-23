@@ -1493,8 +1493,8 @@ client.on(Events.InteractionCreate, async interaction => {
         identity.loggedInAt = Date.now();
         await saveIdentities();
         await safeReply(interaction,
-          '__**تم تسجيل دخول شخصيتك بنجاح.**__\\n' +
-          `__**الشخصية:**__ ${identity.name}\\n` +
+          '__**تم تسجيل دخول شخصيتك بنجاح.**__\n' +
+          `__**الشخصية:**__ ${identity.name}\n` +
           '__**تقدر الآن تستخدم لوحات الرول بلاي أثناء الرحلة.**__'
         );
         return;
@@ -1530,12 +1530,12 @@ client.on(Events.InteractionCreate, async interaction => {
         };
         const loginLabel = identity.loggedIn ? 'مسجل دخول' : 'مسجل خروج';
         const description =
-          '__**شخصياتك في SOUTH TOWN**__\\n\\n' +
-          `__**اسم الشخصية:**__ ${identity.name}\\n` +
-          `__**العمر:**__ ${identity.age}\\n` +
-          `__**الجنسية:**__ ${identity.nationality}\\n` +
-          `__**تاريخ الميلاد:**__ ${identity.birthdate}\\n` +
-          `__**حالة الهوية:**__ ${statusLabels[identity.status] || identity.status}\\n` +
+          '__**شخصياتك في SOUTH TOWN**__\n\n' +
+          `__**اسم الشخصية:**__ ${identity.name}\n` +
+          `__**العمر:**__ ${identity.age}\n` +
+          `__**الجنسية:**__ ${identity.nationality}\n` +
+          `__**تاريخ الميلاد:**__ ${identity.birthdate}\n` +
+          `__**حالة الهوية:**__ ${statusLabels[identity.status] || identity.status}\n` +
           (identity.status === 'approved' ? `__**حالة الدخول:**__ ${loginLabel}` : '');
         await safeReply(interaction, description);
         return;
