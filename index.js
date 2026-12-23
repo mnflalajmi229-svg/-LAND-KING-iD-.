@@ -1477,12 +1477,71 @@ client.on(Events.InteractionCreate, async interaction => {
         return;
       }
 
-      const labels = {
-        identity_login: 'تسجيل دخول',
-        identity_logout: 'تسجيل خروج',
-        view_identities: 'عرض شخصيات'
-      };
-      await safeReply(interaction, `اخترت: **${labels[selected] || 'خدمة الهويات'}**. سيتم تفعيل هذه الخدمة بعد اعتماد نظام الشخصيات.`);
+      const identity = identitiesData.users[interaction.user.id];
+
+      if (selected === 'identity_login') {
+        if (!identity || identity.status !== 'approved') {
+          await safeReply(interaction, 'ما عندك شخصية مقبولة. أنشئ شخصية وانتظر موافقة الإدارة أولاً.');
+          return;
+        }
+        if (identity.loggedIn) {
+          await safeReply(interaction, `شخصيتك **${identity.name}** مسجل دخولها بالفعل.`);
+          return;
+        }
+
+        identity.loggedIn = true;
+        identity.loggedInAt = Date.now();
+        await saveIdentities();
+        await safeReply(interaction,
+          '__**تم تسجيل دخول شخصيتك بنجاح.**__\\n' +
+          `__**الشخصية:**__ ${identity.name}\\n` +
+          '__**تقدر الآن تستخدم لوحات الرول بلاي أثناء الرحلة.**__'
+        );
+        return;
+      }
+
+      if (selected === 'identity_logout') {
+        if (!identity || identity.status !== 'approved') {
+          await safeReply(interaction, 'ما عندك شخصية مقبولة حتى تسجل خروجها.');
+          return;
+        }
+        if (!identity.loggedIn) {
+          await safeReply(interaction, 'شخصيتك مسجلة خروج بالفعل.');
+          return;
+        }
+
+        identity.loggedIn = false;
+        identity.loggedOutAt = Date.now();
+        await saveIdentities();
+        await safeReply(interaction, `__**تم تسجيل خروج شخصية ${identity.name} بنجاح.**__`);
+        return;
+      }
+
+      if (selected === 'view_identities') {
+        if (!identity) {
+          await safeReply(interaction, 'ما عندك أي شخصية مسجلة حالياً. اختر إنشاء شخصية للبدء.');
+          return;
+        }
+
+        const statusLabels = {
+          pending: 'قيد المراجعة',
+          approved: 'مقبولة',
+          rejected: 'مرفوضة'
+        };
+        const loginLabel = identity.loggedIn ? 'مسجل دخول' : 'مسجل خروج';
+        const description =
+          '__**شخصياتك في SOUTH TOWN**__\\n\\n' +
+          `__**اسم الشخصية:**__ ${identity.name}\\n` +
+          `__**العمر:**__ ${identity.age}\\n` +
+          `__**الجنسية:**__ ${identity.nationality}\\n` +
+          `__**تاريخ الميلاد:**__ ${identity.birthdate}\\n` +
+          `__**حالة الهوية:**__ ${statusLabels[identity.status] || identity.status}\\n` +
+          (identity.status === 'approved' ? `__**حالة الدخول:**__ ${loginLabel}` : '');
+        await safeReply(interaction, description);
+        return;
+      }
+
+      await safeReply(interaction, 'الخيار المحدد غير معروف.'); 
       return;
     }
 
