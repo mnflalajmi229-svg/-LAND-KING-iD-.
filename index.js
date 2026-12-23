@@ -148,6 +148,8 @@ const GAMES_STATE_FILE = path.join(DATA_DIR, 'south-games-state.json');
 const TICKET_COUNTER_FILE = path.join(DATA_DIR, 'ticket-counters.json');
 const ADMIN_POINTS_FILE = path.join(DATA_DIR, 'south-admin-points.json');
 const ADMIN_POINTS_ROLE_ID = '1580861654076362854';
+const IDENTITY_REVIEW_CHANNEL_ID = '1585225588988313651';
+const IDENTITY_DATA_FILE = path.join(DATA_DIR, 'south-identities.json');
 
 // =====================================
 // أدوات عامة
@@ -221,6 +223,23 @@ async function saveGamesState(state) {
 }
 
 let adminPointsData = { users: {}, transactions: [] };
+let identitiesData = { users: {} };
+
+async function loadIdentities() {
+  try {
+    const data = JSON.parse(await fs.readFile(IDENTITY_DATA_FILE, 'utf8'));
+    identitiesData = data && data.users && typeof data.users === 'object'
+      ? data
+      : { users: {} };
+  } catch {
+    await saveIdentities();
+  }
+}
+
+async function saveIdentities() {
+  await fs.mkdir(DATA_DIR, { recursive: true });
+  await fs.writeFile(IDENTITY_DATA_FILE, JSON.stringify(identitiesData, null, 2), 'utf8');
+}
 
 async function loadAdminPoints() {
   try {
@@ -327,6 +346,21 @@ function identitiesMenu() {
         { label: 'تسجيل خروج', value: 'identity_logout', emoji: '🔴' },
         { label: 'عرض شخصيات', value: 'view_identities', emoji: '👤' }
       )
+  );
+}
+
+function identityReviewButtons(userId) {
+  return new ActionRowBuilder().addComponents(
+    new ButtonBuilder()
+      .setCustomId(`identity_approve_${userId}`)
+      .setLabel('قبول')
+      .setEmoji('✅')
+      .setStyle(ButtonStyle.Success),
+    new ButtonBuilder()
+      .setCustomId(`identity_reject_${userId}`)
+      .setLabel('رفض')
+      .setEmoji('❌')
+      .setStyle(ButtonStyle.Danger)
   );
 }
 
@@ -959,6 +993,7 @@ async function addTwitterNotification(accountId, text) {
 client.once(Events.ClientReady, async () => {
   await loadTwitter();
   await loadAdminPoints();
+  await loadIdentities();
   console.log(`SOUTH TOWN BOT جاهز: ${client.user.tag}`);
 });
 
@@ -1418,13 +1453,145 @@ client.on(Events.InteractionCreate, async interaction => {
     // =====================================
 
     if (interaction.isStringSelectMenu() && interaction.customId === 'identities_menu') {
+      const selected = interaction.values[0];
+
+      if (selected === 'create_identity') {
+        const existing = identitiesData.users[interaction.user.id];
+        if (existing && ['pending', 'approved'].includes(existing.status)) {
+          await safeReply(interaction, existing.status === 'pending'
+            ? 'طلب هويتك قيد المراجعة بالفعل.'
+            : 'لديك هوية مقبولة بالفعل.');
+          return;
+        }
+
+        await interaction.showModal(twitterModal(
+          'identity_create_modal',
+          'إنشاء شخصية جديدة',
+          [
+            { id: 'identity_name', label: 'اسم الشخصية', max: 60 },
+            { id: 'identity_age', label: 'العمر', max: 3 },
+            { id: 'identity_nationality', label: 'الجنسية', max: 40 },
+            { id: 'identity_birthdate', label: 'تاريخ الميلاد', max: 30, placeholder: 'مثال: 2000/01/25' }
+          ]
+        ));
+        return;
+      }
+
       const labels = {
-        create_identity: 'إنشاء شخصية',
         identity_login: 'تسجيل دخول',
         identity_logout: 'تسجيل خروج',
         view_identities: 'عرض شخصيات'
       };
-      await safeReply(interaction, `اخترت: **${labels[interaction.values[0]] || 'خدمة الهويات'}**. سيتم تفعيل هذه الخدمة لاحقًا.`);
+      await safeReply(interaction, `اخترت: **${labels[selected] || 'خدمة الهويات'}**. سيتم تفعيل هذه الخدمة بعد اعتماد نظام الشخصيات.`);
+      return;
+    }
+
+    if (interaction.isModalSubmit() && interaction.customId === 'identity_create_modal') {
+      const name = interaction.fields.getTextInputValue('identity_name').trim();
+      const ageText = interaction.fields.getTextInputValue('identity_age').trim();
+      const nationality = interaction.fields.getTextInputValue('identity_nationality').trim();
+      const birthdate = interaction.fields.getTextInputValue('identity_birthdate').trim();
+      const age = Number(ageText);
+
+      if (!name || !Number.isInteger(age) || age < 1 || age > 120 || !nationality || !birthdate) {
+        await safeReply(interaction, 'تأكد من إدخال اسم صحيح وعمر من 1 إلى 120 وجميع البيانات المطلوبة.');
+        return;
+      }
+
+      const existing = identitiesData.users[interaction.user.id];
+      if (existing && ['pending', 'approved'].includes(existing.status)) {
+        await safeReply(interaction, existing.status === 'pending'
+          ? 'طلب هويتك قيد المراجعة بالفعل.'
+          : 'لديك هوية مقبولة بالفعل.');
+        return;
+      }
+
+      const reviewChannel = await interaction.guild.channels.fetch(IDENTITY_REVIEW_CHANNEL_ID).catch(() => null);
+      if (!reviewChannel || !reviewChannel.isTextBased()) {
+        await safeReply(interaction, 'تعذر العثور على روم مراجعة الهويات. يرجى إبلاغ الإدارة.');
+        return;
+      }
+
+      identitiesData.users[interaction.user.id] = {
+        userId: interaction.user.id,
+        name,
+        age,
+        nationality,
+        birthdate,
+        status: 'pending',
+        submittedAt: Date.now(),
+        reviewedBy: null,
+        reviewedAt: null
+      };
+      await saveIdentities();
+
+      const embed = makePanelEmbed(
+        '__**طلب إنشاء هوية جديدة**__\\n\\n' +
+        `__**العضو:**__ <@${interaction.user.id}>\\n` +
+        `__**اسم الشخصية:**__ ${name}\\n` +
+        `__**العمر:**__ ${age}\\n` +
+        `__**الجنسية:**__ ${nationality}\\n` +
+        `__**تاريخ الميلاد:**__ ${birthdate}\\n\\n` +
+        '__**يرجى مراجعة البيانات واختيار قبول أو رفض.**__'
+      );
+
+      try {
+        await sendPanel(reviewChannel, {
+          embeds: [embed],
+          components: [identityReviewButtons(interaction.user.id)]
+        });
+      } catch (error) {
+        delete identitiesData.users[interaction.user.id];
+        await saveIdentities();
+        throw error;
+      }
+
+      await safeReply(interaction, 'تم إرسال هويتك إلى الإدارة للمراجعة. انتظر قرار القبول أو الرفض.');
+      return;
+    }
+
+    if (interaction.isButton() && /^identity_(approve|reject)_\\d+$/.test(interaction.customId)) {
+      const [, decision, userId] = interaction.customId.match(/^identity_(approve|reject)_(\\d+)$/);
+      const reviewer = await getMember(interaction);
+      if (!hasRole(reviewer, ADMIN_POINTS_ROLE_ID)) {
+        await safeReply(interaction, 'هذا الزر مخصص للإدارة فقط.');
+        return;
+      }
+
+      const identity = identitiesData.users[userId];
+      if (!identity || identity.status !== 'pending') {
+        await safeReply(interaction, 'تمت مراجعة هذا الطلب مسبقًا أو لم يعد موجودًا.');
+        return;
+      }
+
+      await interaction.deferUpdate();
+
+      identity.status = decision === 'approve' ? 'approved' : 'rejected';
+      identity.reviewedBy = interaction.user.id;
+      identity.reviewedAt = Date.now();
+
+      if (decision === 'approve') {
+        identity.approvedBy = interaction.user.id;
+        await awardAdminPoints(interaction.user.id, 2, `قبول هوية العضو ${userId}`, interaction.user.id);
+      }
+      await saveIdentities();
+
+      const statusText = decision === 'approve'
+        ? `__**تم قبول الهوية بواسطة:**__ <@${interaction.user.id}>\\n__**حصل الإداري على نقطتين.**__`
+        : `__**تم رفض الهوية بواسطة:**__ <@${interaction.user.id}>`;
+
+      const updatedEmbed = EmbedBuilder.from(interaction.message.embeds[0])
+        .setDescription(interaction.message.embeds[0].description + '\\n\\n' + statusText)
+        .setColor(decision === 'approve' ? '#18A558' : '#D60000');
+
+      await interaction.editReply({ embeds: [updatedEmbed], components: [] });
+
+      const applicant = await client.users.fetch(userId).catch(() => null);
+      if (applicant) {
+        await applicant.send(decision === 'approve'
+          ? 'تم قبول هويتك في SOUTH TOWN. تقدر تكمل خطوات تسجيل الدخول بالرحلة.'
+          : 'نعتذر، تم رفض طلب هويتك في SOUTH TOWN. يمكنك التواصل مع الإدارة لمعرفة السبب.').catch(() => {});
+      }
       return;
     }
 
