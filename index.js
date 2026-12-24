@@ -239,8 +239,30 @@ async function loadBankData() {
     };
   } catch {
     bankData = { users: {}, transactions: [] };
-    await saveBankData();
   }
+
+  const usedIbans = new Set(
+    Object.values(bankData.users).map(account => account?.iban).filter(Boolean)
+  );
+  let updated = false;
+  for (const account of Object.values(bankData.users)) {
+    if (!account.iban) {
+      account.iban = generateUniqueBankIban(usedIbans);
+      usedIbans.add(account.iban);
+      updated = true;
+    }
+  }
+  if (updated) await saveBankData();
+}
+
+function generateUniqueBankIban(usedIbans = new Set()) {
+  const characters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+  let iban;
+  do {
+    const bytes = crypto.randomBytes(10);
+    iban = Array.from(bytes, byte => characters[byte % characters.length]).join('');
+  } while (usedIbans.has(iban));
+  return iban;
 }
 
 async function saveBankData() {
@@ -1878,8 +1900,13 @@ client.on(Events.InteractionCreate, async interaction => {
       }
       const salt = crypto.randomBytes(16).toString('hex');
       const now = Date.now();
+      const usedIbans = new Set(
+        Object.values(bankData.users).map(account => account?.iban).filter(Boolean)
+      );
+      const iban = generateUniqueBankIban(usedIbans);
       bankData.users[interaction.user.id] = {
         accountName,
+        iban,
         passwordSalt: salt,
         passwordHash: bankPasswordHash(password, salt),
         balance: 5000,
@@ -1898,6 +1925,7 @@ client.on(Events.InteractionCreate, async interaction => {
         '__**تم إنشاء حسابك البنكي بنجاح!**__\n\n' +
         '__**تم إيداع مبلغ 5000 في حسابك.**__\n\n' +
         '__**اسم الحساب: ' + safeName + '**__\n' +
+        '__**رقم الآيبان: ' + iban + '**__\n' +
         '__**رصيدك الحالي: 5000**__'
       );
       await interaction.reply({ embeds: [successEmbed], ephemeral: true });
