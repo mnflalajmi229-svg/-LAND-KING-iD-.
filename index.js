@@ -250,12 +250,13 @@ async function saveBagData() {
 
 function addBagItem(userId, product, quantity = 1) {
   if (!bagData.users[userId]) bagData.users[userId] = {};
-  const existing = bagData.users[userId][product.id];
+  const productId = String(product.id || product.productId || crypto.randomUUID());
+  const existing = bagData.users[userId][productId];
   if (existing) {
     existing.quantity = (Number(existing.quantity) || 0) + quantity;
   } else {
-    bagData.users[userId][product.id] = {
-      productId: product.id,
+    bagData.users[userId][productId] = {
+      productId,
       name: String(product.name || 'عنصر بدون اسم'),
       imageUrl: String(product.imageUrl || ''),
       quantity,
@@ -1627,6 +1628,38 @@ client.on(Events.MessageCreate, async message => {
         components: [menu]
       });
 
+      return;
+    }
+
+    // إضافة غرض للحقيبة من قبل الإدارة
+    if (message.content.startsWith('-إضافة-غرض')) {
+      const canManageItems = message.member?.roles?.cache?.has(ADMIN_POINTS_ROLE_ID) || message.member?.roles?.cache?.has(ITEM_ROLE_ID);
+      if (!canManageItems) {
+        await message.reply('ما عندك صلاحية إضافة أغراض للحقيبة.');
+        return;
+      }
+      const parts = message.content.split('|').map(value => value.trim());
+      const target = message.mentions.users.first();
+      const name = parts[1] || '';
+      const quantity = Number(parts[2]);
+      const imageUrl = parts[3] || '';
+      if (!target || target.bot || !name || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > 10000) {
+        await message.reply('الاستخدام: -إضافة-غرض @العضو | اسم الغرض | الكمية | رابط الصورة (اختياري)');
+        return;
+      }
+      if (imageUrl) {
+        try {
+          const parsed = new URL(imageUrl);
+          if (parsed.protocol !== 'https:') throw new Error('invalid protocol');
+        } catch {
+          await message.reply('رابط الصورة غير صحيح. استخدم رابط HTTPS أو اتركه فارغاً.');
+          return;
+        }
+      }
+      const item = { id: crypto.randomUUID(), name: name.slice(0, 80), imageUrl, price: 'إضافة إدارية' };
+      addBagItem(target.id, item, quantity);
+      await saveBagData();
+      await message.reply(`تمت إضافة **${quantity} × ${item.name}** إلى حقيبة <@${target.id}> بنجاح.`);
       return;
     }
 
