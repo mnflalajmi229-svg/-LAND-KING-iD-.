@@ -1456,6 +1456,48 @@ client.on(Events.MessageCreate, async message => {
       return;
     }
 
+    // لوحة SOUTH Bank
+    if (message.content.trim() === '-لوحة-بنك') {
+      const embed = makePanelEmbed(
+        '__**أهلاً بك عزيزي العضو في ساوث بنك يمكنك اختيار الإجراءات المطلوبه من خلال القائمة في الاسفل**__\n\n' +
+        '__**مع أطيب التحيات لكم.**__',
+        '__**SOUTH Bank**__'
+      );
+
+      const menu = new ActionRowBuilder().addComponents(
+        new StringSelectMenuBuilder()
+          .setCustomId('south_bank_menu')
+          .setPlaceholder('اختر الخدمة البنكية المطلوبة')
+          .addOptions(
+            {
+              label: 'إنشاء حساب',
+              description: 'إنشاء حساب بنكي جديد',
+              value: 'create_bank_account',
+              emoji: '🏦'
+            },
+            {
+              label: 'كشف الحساب',
+              description: 'عرض كشف حسابك البنكي',
+              value: 'bank_statement',
+              emoji: '📄'
+            },
+            {
+              label: 'تحويل مال',
+              description: 'تحويل الأموال إلى عضو آخر',
+              value: 'bank_transfer',
+              emoji: '💸'
+            }
+          )
+      );
+
+      await sendPanel(message.channel, {
+        embeds: [embed],
+        components: [menu]
+      });
+
+      return;
+    }
+
     // لوحة الحقيبة
     if (message.content.trim() === '-لوحة-الحقيقة') {
       const embed = makePanelEmbed(
