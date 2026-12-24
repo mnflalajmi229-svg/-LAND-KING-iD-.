@@ -1981,7 +1981,7 @@ client.on(Events.InteractionCreate, async interaction => {
         '__**تم تحويل المال بنجاح!**__\n\n' +
         '__**المبلغ المحول: ' + amount.toLocaleString('en-US') + '**__\n' +
         '__**إلى الآيبان: ' + targetIban + '**__\n' +
-        '__**اسم المستلم: ' + String(recipientAccount.accountName || 'غير معروف') + '**__\\n' +
+        '__**اسم المستلم: ' + String(recipientAccount.accountName || 'غير معروف') + '**__\n' +
         '__**رصيدك المتبقي: ' + senderAccount.balance.toLocaleString('en-US') + '**__'
       );
       await interaction.reply({ embeds: [transferEmbed], ephemeral: true });
