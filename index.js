@@ -152,6 +152,7 @@ const IDENTITY_REVIEW_CHANNEL_ID = '1585225588988313651';
 const IDENTITY_MEMBERSHIP_ROLE_IDS = ['1583610881558839356','1583611072902856907','1583611289287270440','1583611464139284672','1583611779089440819'];
 const IDENTITY_DATA_FILE = path.join(DATA_DIR, 'south-identities.json');
 const IKEA_DATA_FILE = path.join(DATA_DIR, 'south-ikea-products.json');
+const BANK_DATA_FILE = path.join(DATA_DIR, 'south-bank-data.json');
 
 // =====================================
 // أدوات عامة
@@ -227,6 +228,29 @@ async function saveGamesState(state) {
 let adminPointsData = { users: {}, transactions: [] };
 let identitiesData = { users: {} };
 let ikeaProducts = [];
+let bankData = { users: {}, transactions: [] };
+
+async function loadBankData() {
+  try {
+    const data = JSON.parse(await fs.readFile(BANK_DATA_FILE, 'utf8'));
+    bankData = {
+      users: data.users && typeof data.users === 'object' ? data.users : {},
+      transactions: Array.isArray(data.transactions) ? data.transactions : []
+    };
+  } catch {
+    bankData = { users: {}, transactions: [] };
+    await saveBankData();
+  }
+}
+
+async function saveBankData() {
+  await fs.mkdir(DATA_DIR, { recursive: true });
+  await fs.writeFile(BANK_DATA_FILE, JSON.stringify(bankData, null, 2), 'utf8');
+}
+
+function bankPasswordHash(password, salt) {
+  return crypto.createHash('sha256').update(salt + ':' + password).digest('hex');
+}
 
 async function loadIkeaProducts() {
   try {
@@ -1107,6 +1131,7 @@ client.once(Events.ClientReady, async () => {
   await loadAdminPoints();
   await loadIdentities();
   await loadIkeaProducts();
+  await loadBankData();
 
   try {
     const rest = new REST({ version: '10' }).setToken(process.env.TOKEN);
@@ -1726,6 +1751,92 @@ client.on(Events.InteractionCreate, async interaction => {
       await saveIkeaProducts();
 
       await safeReply(interaction, `تمت إضافة المنتج **${product.name}** إلى قائمة متجر IKEA بنجاح.\nالسعر: **${product.price}**`);
+      return;
+    }
+    // SOUTH Bank: اختيار الخدمة البنكية
+    if (interaction.isStringSelectMenu() && interaction.customId === 'south_bank_menu') {
+      const selected = interaction.values[0];
+
+      if (selected === 'create_bank_account') {
+        if (bankData.users[interaction.user.id]) {
+          await safeReply(interaction, 'لديك حساب بنكي مسجل بالفعل.');
+          return;
+        }
+
+        const modal = new ModalBuilder()
+          .setCustomId('south_bank_create_account_modal')
+          .setTitle('إنشاء حساب بنكي');
+        const nameInput = new TextInputBuilder()
+          .setCustomId('account_name')
+          .setLabel('اسم الحساب')
+          .setPlaceholder('اكتب اسم الحساب')
+          .setStyle(TextInputStyle.Short)
+          .setMinLength(2)
+          .setMaxLength(32)
+          .setRequired(true);
+        const passwordInput = new TextInputBuilder()
+          .setCustomId('account_password')
+          .setLabel('كلمة سر الحساب (4 أرقام)')
+          .setPlaceholder('مثال: 1234')
+          .setStyle(TextInputStyle.Short)
+          .setMinLength(4)
+          .setMaxLength(4)
+          .setRequired(true);
+        modal.addComponents(
+          new ActionRowBuilder().addComponents(nameInput),
+          new ActionRowBuilder().addComponents(passwordInput)
+        );
+        await interaction.showModal(modal);
+        return;
+      }
+
+      if (selected === 'bank_statement' || selected === 'bank_transfer') {
+        await safeReply(interaction, 'هذه الخدمة سيتم تفعيلها بعد الانتهاء من نظام إنشاء الحسابات.');
+        return;
+      }
+    }
+
+    // SOUTH Bank: حفظ الحساب وإيداع الرصيد الافتتاحي
+    if (interaction.isModalSubmit() && interaction.customId === 'south_bank_create_account_modal') {
+      if (bankData.users[interaction.user.id]) {
+        await safeReply(interaction, 'لديك حساب بنكي مسجل بالفعل.');
+        return;
+      }
+      const accountName = interaction.fields.getTextInputValue('account_name').trim();
+      const password = interaction.fields.getTextInputValue('account_password').trim();
+      if (accountName.length < 2 || accountName.length > 32) {
+        await safeReply(interaction, 'اسم الحساب يجب أن يكون من خانتين إلى 32 خانة.');
+        return;
+      }
+      if (!/^\\d{4}$/.test(password)) {
+        await safeReply(interaction, 'كلمة السر يجب أن تتكون من 4 أرقام فقط.');
+        return;
+      }
+      const salt = crypto.randomBytes(16).toString('hex');
+      const now = Date.now();
+      bankData.users[interaction.user.id] = {
+        accountName,
+        passwordSalt: salt,
+        passwordHash: bankPasswordHash(password, salt),
+        balance: 5000,
+        createdAt: now
+      };
+      bankData.transactions.push({
+        userId: interaction.user.id,
+        type: 'initial_deposit',
+        amount: 5000,
+        description: 'إيداع افتتاحي عند إنشاء الحساب',
+        createdAt: now
+      });
+      await saveBankData();
+      const safeName = accountName.replace(/[\\`*_{}\\[\\]()#+\\-.!|>~]/g, '');
+      const successEmbed = makePanelEmbed(
+        '__**تم إنشاء حسابك البنكي بنجاح!**__\\n\\n' +
+        '__**تم إيداع مبلغ 5000$ في حسابك.**__\\n\\n' +
+        '__**اسم الحساب: ' + safeName + '**__\\n' +
+        '__**رصيدك الحالي: 5000$**__'
+      );
+      await interaction.reply({ embeds: [successEmbed], ephemeral: true });
       return;
     }
     // لوحة الإسعاف: الردود الخاصة بالعضو
