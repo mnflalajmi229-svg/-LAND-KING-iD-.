@@ -1835,7 +1835,35 @@ client.on(Events.InteractionCreate, async interaction => {
       }
 
       if (selected === 'bank_transfer') {
-        await safeReply(interaction, 'خدمة تحويل المال سيتم تفعيلها لاحقاً.');
+        const senderAccount = bankData.users[interaction.user.id];
+        if (!senderAccount) {
+          await safeReply(interaction, 'لا يوجد لديك حساب بنكي. يرجى إنشاء حساب أولاً.');
+          return;
+        }
+        const modal = new ModalBuilder()
+          .setCustomId('south_bank_transfer_modal')
+          .setTitle('تحويل مال');
+        const ibanInput = new TextInputBuilder()
+          .setCustomId('target_iban')
+          .setLabel('رقم الآيبان الخاص بالمستلم')
+          .setPlaceholder('أدخل رقم الآيبان المكون من 10 خانات')
+          .setStyle(TextInputStyle.Short)
+          .setMinLength(10)
+          .setMaxLength(10)
+          .setRequired(true);
+        const amountInput = new TextInputBuilder()
+          .setCustomId('transfer_amount')
+          .setLabel('المبلغ المراد تحويله')
+          .setPlaceholder('أدخل المبلغ بالأرقام')
+          .setStyle(TextInputStyle.Short)
+          .setMinLength(1)
+          .setMaxLength(12)
+          .setRequired(true);
+        modal.addComponents(
+          new ActionRowBuilder().addComponents(ibanInput),
+          new ActionRowBuilder().addComponents(amountInput)
+        );
+        await interaction.showModal(modal);
         return;
       }
     }
@@ -1853,6 +1881,7 @@ client.on(Events.InteractionCreate, async interaction => {
         const balanceEmbed = makePanelEmbed(
           '__**كشف رصيد الحساب البنكي**__\n\n' +
           '__**اسم الحساب: ' + accountName + '**__\n' +
+          '__**رقم الآيبان: ' + String(account.iban || 'غير متوفر') + '**__\n' +
           '__**الرصيد الحالي: ' + (Number(account.balance) || 0).toLocaleString('en-US') + '**__'
         );
         await interaction.reply({ embeds: [balanceEmbed], ephemeral: true });
@@ -1875,13 +1904,90 @@ client.on(Events.InteractionCreate, async interaction => {
             }).join('\n')
           : '__**لا توجد عمليات بنكية مسجلة حتى الآن.**__';
         const statementEmbed = makePanelEmbed(
-          '__**كشف حسابك البنكي (آخر 10 عمليات)**__\n\n' + transactionLines + '\n\n' +
+          '__**كشف حسابك البنكي (آخر 10 عمليات)**__\n\n' +
+          '__**رقم الآيبان: ' + String(account.iban || 'غير متوفر') + '**__\n\n' +
+          transactionLines + '\n\n' +
           '__**الرصيد الحالي: ' + (Number(account.balance) || 0).toLocaleString('en-US') + '**__'
         );
         await interaction.reply({ embeds: [statementEmbed], ephemeral: true });
         return;
       }
     }
+    // SOUTH Bank: تنفيذ التحويل بين الحسابات باستخدام الآيبان
+    if (interaction.isModalSubmit() && interaction.customId === 'south_bank_transfer_modal') {
+      const senderId = interaction.user.id;
+      const senderAccount = bankData.users[senderId];
+      if (!senderAccount) {
+        await safeReply(interaction, 'لا يوجد لديك حساب بنكي. يرجى إنشاء حساب أولاً.');
+        return;
+      }
+
+      const targetIban = interaction.fields.getTextInputValue('target_iban').trim().toUpperCase();
+      const amountText = interaction.fields.getTextInputValue('transfer_amount').trim();
+      if (!/^[A-Z0-9]{10}$/.test(targetIban)) {
+        await safeReply(interaction, 'رقم الآيبان يجب أن يتكون من 10 خانات من الحروف الإنجليزية والأرقام.');
+        return;
+      }
+      if (!/^\\d+$/.test(amountText)) {
+        await safeReply(interaction, 'المبلغ يجب أن يكون أرقاماً صحيحة فقط وبدون كسور.');
+        return;
+      }
+
+      const amount = Number(amountText);
+      if (!Number.isSafeInteger(amount) || amount <= 0) {
+        await safeReply(interaction, 'أدخل مبلغاً صحيحاً أكبر من صفر.');
+        return;
+      }
+
+      const recipientEntry = Object.entries(bankData.users).find(
+        ([userId, account]) => userId !== senderId && account?.iban === targetIban
+      );
+      if (!recipientEntry) {
+        await safeReply(interaction, 'لم يتم العثور على حساب بهذا الآيبان. تأكد من الرقم وحاول مرة أخرى.');
+        return;
+      }
+
+      const [recipientId, recipientAccount] = recipientEntry;
+      const senderBalance = Number(senderAccount.balance) || 0;
+      if (amount > senderBalance) {
+        await safeReply(interaction, 'رصيدك غير كافٍ لإتمام التحويل. رصيدك الحالي: ' + senderBalance.toLocaleString('en-US'));
+        return;
+      }
+
+      const now = Date.now();
+      senderAccount.balance = senderBalance - amount;
+      recipientAccount.balance = (Number(recipientAccount.balance) || 0) + amount;
+      bankData.transactions.push(
+        {
+          userId: senderId,
+          type: 'transfer_out',
+          amount,
+          description: 'حوالة صادرة إلى ' + String(recipientAccount.accountName || 'حساب بنكي'),
+          counterpartyIban: targetIban,
+          createdAt: now
+        },
+        {
+          userId: recipientId,
+          type: 'transfer_in',
+          amount,
+          description: 'حوالة واردة من ' + String(senderAccount.accountName || 'حساب بنكي'),
+          counterpartyIban: String(senderAccount.iban || ''),
+          createdAt: now
+        }
+      );
+      await saveBankData();
+
+      const transferEmbed = makePanelEmbed(
+        '__**تم تحويل المال بنجاح!**__\\n\\n' +
+        '__**المبلغ المحول: ' + amount.toLocaleString('en-US') + '**__\\n' +
+        '__**إلى الآيبان: ' + targetIban + '**__\\n' +
+        '__**اسم المستلم: ' + String(recipientAccount.accountName || 'غير معروف') + '**__\\n' +
+        '__**رصيدك المتبقي: ' + senderAccount.balance.toLocaleString('en-US') + '**__'
+      );
+      await interaction.reply({ embeds: [transferEmbed], ephemeral: true });
+      return;
+    }
+
     // SOUTH Bank: حفظ الحساب وإيداع الرصيد الافتتاحي
     if (interaction.isModalSubmit() && interaction.customId === 'south_bank_create_account_modal') {
       if (bankData.users[interaction.user.id]) {
