@@ -1928,7 +1928,7 @@ client.on(Events.InteractionCreate, async interaction => {
         await safeReply(interaction, 'رقم الآيبان يجب أن يتكون من 10 خانات من الحروف الإنجليزية والأرقام.');
         return;
       }
-      if (!/^\\d+$/.test(amountText)) {
+      if (!/^\d+$/.test(amountText)) {
         await safeReply(interaction, 'المبلغ يجب أن يكون أرقاماً صحيحة فقط وبدون كسور.');
         return;
       }
@@ -1978,9 +1978,9 @@ client.on(Events.InteractionCreate, async interaction => {
       await saveBankData();
 
       const transferEmbed = makePanelEmbed(
-        '__**تم تحويل المال بنجاح!**__\\n\\n' +
-        '__**المبلغ المحول: ' + amount.toLocaleString('en-US') + '**__\\n' +
-        '__**إلى الآيبان: ' + targetIban + '**__\\n' +
+        '__**تم تحويل المال بنجاح!**__\n\n' +
+        '__**المبلغ المحول: ' + amount.toLocaleString('en-US') + '**__\n' +
+        '__**إلى الآيبان: ' + targetIban + '**__\n' +
         '__**اسم المستلم: ' + String(recipientAccount.accountName || 'غير معروف') + '**__\\n' +
         '__**رصيدك المتبقي: ' + senderAccount.balance.toLocaleString('en-US') + '**__'
       );
