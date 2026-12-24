@@ -153,6 +153,7 @@ const IDENTITY_MEMBERSHIP_ROLE_IDS = ['1583610881558839356','1583611072902856907
 const IDENTITY_DATA_FILE = path.join(DATA_DIR, 'south-identities.json');
 const IKEA_DATA_FILE = path.join(DATA_DIR, 'south-ikea-products.json');
 const BANK_DATA_FILE = path.join(DATA_DIR, 'south-bank-data.json');
+const BAG_DATA_FILE = path.join(DATA_DIR, 'south-bag-data.json');
 
 // =====================================
 // أدوات عامة
@@ -229,6 +230,38 @@ let adminPointsData = { users: {}, transactions: [] };
 let identitiesData = { users: {} };
 let ikeaProducts = [];
 let bankData = { users: {}, transactions: [] };
+let bagData = { users: {} };
+
+async function loadBagData() {
+  try {
+    const data = JSON.parse(await fs.readFile(BAG_DATA_FILE, 'utf8'));
+    bagData = data && data.users && typeof data.users === 'object' ? data : { users: {} };
+  } catch {
+    bagData = { users: {} };
+    await saveBagData();
+  }
+}
+
+async function saveBagData() {
+  await fs.mkdir(DATA_DIR, { recursive: true });
+  await fs.writeFile(BAG_DATA_FILE, JSON.stringify(bagData, null, 2), 'utf8');
+}
+
+function addBagItem(userId, product, quantity = 1) {
+  if (!bagData.users[userId]) bagData.users[userId] = {};
+  const existing = bagData.users[userId][product.id];
+  if (existing) {
+    existing.quantity = (Number(existing.quantity) || 0) + quantity;
+  } else {
+    bagData.users[userId][product.id] = {
+      productId: product.id,
+      name: String(product.name || 'عنصر بدون اسم'),
+      imageUrl: String(product.imageUrl || ''),
+      quantity,
+      unitPrice: String(product.price || '')
+    };
+  }
+}
 
 async function loadBankData() {
   try {
@@ -1154,6 +1187,7 @@ client.once(Events.ClientReady, async () => {
   await loadIdentities();
   await loadIkeaProducts();
   await loadBankData();
+  await loadBagData();
 
   try {
     const rest = new REST({ version: '10' }).setToken(process.env.TOKEN);
@@ -1546,7 +1580,7 @@ client.on(Events.MessageCreate, async message => {
     }
 
     // لوحة الحقيبة
-    if (message.content.trim() === '-لوحة-الحقيقة') {
+    if (['-لوحة-الحقيبة', '-لوحة-الحقيقة'].includes(message.content.trim())) {
       const embed = makePanelEmbed(
         '__**مرحبا بك داخل لوحة الحَقيبة لدى ساوث تاون.**__\n\n' +
         '__**- مِن هُنا تقدر تعرض أغراضك وتعطيها لأي شخص وتستخدم العناصر الي معك.**__'
@@ -2085,7 +2119,67 @@ client.on(Events.InteractionCreate, async interaction => {
         .setImage(product.imageUrl)
         .setFooter({ text: '© SOUTH TOWN | IKEA' });
 
-      await interaction.reply({ embeds: [embed], ephemeral: true });
+      const buyButton = new ActionRowBuilder().addComponents(
+        new ButtonBuilder()
+          .setCustomId(`ikea_buy_${product.id}`)
+          .setLabel('شراء')
+          .setEmoji('🛒')
+          .setStyle(ButtonStyle.Success)
+      );
+      await interaction.reply({ embeds: [embed], components: [buyButton], ephemeral: true });
+      return;
+    }
+
+    // متجر IKEA: شراء المنتج وإضافته إلى حقيبة العضو
+    if (interaction.isButton() && interaction.customId.startsWith('ikea_buy_')) {
+      const productId = interaction.customId.slice('ikea_buy_'.length);
+      const product = ikeaProducts.find(item => item.id === productId);
+      if (!product) {
+        await safeReply(interaction, 'هذا المنتج لم يعد موجوداً في متجر IKEA.');
+        return;
+      }
+
+      const account = bankData.users[interaction.user.id];
+      if (!account) {
+        await safeReply(interaction, 'لا يوجد لديك حساب في SOUTH Bank. أنشئ حساباً بنكياً أولاً حتى تتمكن من الشراء.');
+        return;
+      }
+
+      const priceText = String(product.price || '').replace(/,/g, '').trim();
+      const priceMatch = priceText.match(/^(\d+(?:\.\d+)?)\s*/);
+      const price = priceMatch ? Number(priceMatch[1]) : NaN;
+      if (!Number.isSafeInteger(price) || price <= 0) {
+        await safeReply(interaction, 'سعر هذا المنتج غير صالح للشراء. يرجى إبلاغ الإدارة لتعديل سعره إلى مبلغ صحيح بالأرقام.');
+        return;
+      }
+
+      const balance = Number(account.balance) || 0;
+      if (balance < price) {
+        await safeReply(interaction, `رصيدك غير كافٍ لشراء هذا المنتج.\nالسعر: **${price.toLocaleString('en-US')}**\nرصيدك الحالي: **${balance.toLocaleString('en-US')}**`);
+        return;
+      }
+
+      account.balance = balance - price;
+      addBagItem(interaction.user.id, product, 1);
+      bankData.transactions.push({
+        userId: interaction.user.id,
+        type: 'ikea_purchase',
+        amount: price,
+        description: `شراء منتج IKEA: ${String(product.name || 'منتج')}`,
+        productId: product.id,
+        createdAt: Date.now()
+      });
+      await saveBankData();
+      await saveBagData();
+
+      const receipt = makePanelEmbed(
+        '__**تم شراء المنتج بنجاح!**__\n\n' +
+        `__**المنتج: ${String(product.name || 'منتج')}**__\n` +
+        `__**المبلغ المدفوع: ${price.toLocaleString('en-US')}**__\n` +
+        '__**تمت إضافة المنتج إلى حقيبتك.**__\n' +
+        `__**رصيدك المتبقي: ${account.balance.toLocaleString('en-US')}**__`
+      );
+      await interaction.reply({ embeds: [receipt], ephemeral: true });
       return;
     }
 
