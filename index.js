@@ -1808,7 +1808,7 @@ client.on(Events.InteractionCreate, async interaction => {
         await safeReply(interaction, 'اسم الحساب يجب أن يكون من خانتين إلى 32 خانة.');
         return;
       }
-      if (!/^\\d{4}$/.test(password)) {
+      if (!/^\d{4}$/.test(password)) {
         await safeReply(interaction, 'كلمة السر يجب أن تتكون من 4 أرقام فقط.');
         return;
       }
@@ -1829,11 +1829,11 @@ client.on(Events.InteractionCreate, async interaction => {
         createdAt: now
       });
       await saveBankData();
-      const safeName = accountName.replace(/[\\`*_{}\\[\\]()#+\\-.!|>~]/g, '');
+      const safeName = accountName.replace(/[\`*_{}\[\]()#+\-.!|>~]/g, '');
       const successEmbed = makePanelEmbed(
-        '__**تم إنشاء حسابك البنكي بنجاح!**__\\n\\n' +
-        '__**تم إيداع مبلغ 5000$ في حسابك.**__\\n\\n' +
-        '__**اسم الحساب: ' + safeName + '**__\\n' +
+        '__**تم إنشاء حسابك البنكي بنجاح!**__\n\n' +
+        '__**تم إيداع مبلغ 5000$ في حسابك.**__\n\n' +
+        '__**اسم الحساب: ' + safeName + '**__\n' +
         '__**رصيدك الحالي: 5000$**__'
       );
       await interaction.reply({ embeds: [successEmbed], ephemeral: true });
