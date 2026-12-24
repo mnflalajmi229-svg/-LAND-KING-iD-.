@@ -1790,12 +1790,76 @@ client.on(Events.InteractionCreate, async interaction => {
         return;
       }
 
-      if (selected === 'bank_statement' || selected === 'bank_transfer') {
-        await safeReply(interaction, 'هذه الخدمة سيتم تفعيلها بعد الانتهاء من نظام إنشاء الحسابات.');
+      if (selected === 'bank_statement') {
+        const account = bankData.users[interaction.user.id];
+        if (!account) {
+          await safeReply(interaction, 'لا يوجد لديك حساب بنكي. يرجى إنشاء حساب أولاً.');
+          return;
+        }
+        const embed = makePanelEmbed(
+          '__**عزيزي العضو أهلاً بك في قائمة كشف الحساب، يمكنك اختيار ما تريد في القائمة في الأسفل.**__'
+        );
+        const menu = new ActionRowBuilder().addComponents(
+          new StringSelectMenuBuilder()
+            .setCustomId('south_bank_statement_menu')
+            .setPlaceholder('اختر الخدمة المطلوبة')
+            .addOptions(
+              { label: 'الرصيد', description: 'عرض رصيد حسابك البنكي', value: 'show_bank_balance', emoji: '💰' },
+              { label: 'كشف حساب', description: 'عرض آخر الحركات المالية في حسابك', value: 'show_bank_transactions', emoji: '📄' }
+            )
+        );
+        await interaction.reply({ embeds: [embed], components: [menu], ephemeral: true });
+        return;
+      }
+
+      if (selected === 'bank_transfer') {
+        await safeReply(interaction, 'خدمة تحويل المال سيتم تفعيلها لاحقاً.');
         return;
       }
     }
 
+    // SOUTH Bank: خيارات كشف الحساب
+    if (interaction.isStringSelectMenu() && interaction.customId === 'south_bank_statement_menu') {
+      const account = bankData.users[interaction.user.id];
+      if (!account) {
+        await safeReply(interaction, 'لا يوجد لديك حساب بنكي. يرجى إنشاء حساب أولاً.');
+        return;
+      }
+      const selected = interaction.values[0];
+      if (selected === 'show_bank_balance') {
+        const accountName = String(account.accountName || '');
+        const balanceEmbed = makePanelEmbed(
+          '__**كشف رصيد الحساب البنكي**__\n\n' +
+          '__**اسم الحساب: ' + accountName + '**__\n' +
+          '__**الرصيد الحالي: ' + (Number(account.balance) || 0).toLocaleString('en-US') + '**__'
+        );
+        await interaction.reply({ embeds: [balanceEmbed], ephemeral: true });
+        return;
+      }
+      if (selected === 'show_bank_transactions') {
+        const transactions = bankData.transactions
+          .filter(transaction => transaction.userId === interaction.user.id)
+          .sort((a, b) => b.createdAt - a.createdAt)
+          .slice(0, 10);
+        const transactionLines = transactions.length
+          ? transactions.map((transaction, index) => {
+              const type = transaction.type === 'initial_deposit' ? 'إيداع افتتاحي'
+                : transaction.type === 'transfer_in' ? 'حوالة واردة'
+                : transaction.type === 'transfer_out' ? 'حوالة صادرة'
+                : String(transaction.description || 'عملية بنكية');
+              const amount = Number(transaction.amount) || 0;
+              const date = new Date(transaction.createdAt).toLocaleString('ar-KW');
+              return '__**' + (index + 1) + '- ' + type + ' | ' + amount.toLocaleString('en-US') + ' | ' + date + '**__';
+            }).join('\n')
+          : '__**لا توجد عمليات بنكية مسجلة حتى الآن.**__';
+        const statementEmbed = makePanelEmbed(
+          '__**كشف حسابك البنكي (آخر 10 عمليات)**__\n\n' + transactionLines + '\n\n' +
+          '__**الرصيد الحالي: ' + (Number(account.balance) || 0).toLocaleString('en-US') + '**__'
+        );
+        await interaction.reply({ embeds: [statementEmbed], ephemeral: true });
+        return;
+      }
+    }
     // SOUTH Bank: حفظ الحساب وإيداع الرصيد الافتتاحي
     if (interaction.isModalSubmit() && interaction.customId === 'south_bank_create_account_modal') {
       if (bankData.users[interaction.user.id]) {
