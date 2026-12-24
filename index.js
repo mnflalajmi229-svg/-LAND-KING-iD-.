@@ -1832,9 +1832,9 @@ client.on(Events.InteractionCreate, async interaction => {
       const safeName = accountName.replace(/[\`*_{}\[\]()#+\-.!|>~]/g, '');
       const successEmbed = makePanelEmbed(
         '__**تم إنشاء حسابك البنكي بنجاح!**__\n\n' +
-        '__**تم إيداع مبلغ 5000$ في حسابك.**__\n\n' +
+        '__**تم إيداع مبلغ 5000 في حسابك.**__\n\n' +
         '__**اسم الحساب: ' + safeName + '**__\n' +
-        '__**رصيدك الحالي: 5000$**__'
+        '__**رصيدك الحالي: 5000**__'
       );
       await interaction.reply({ embeds: [successEmbed], ephemeral: true });
       return;
