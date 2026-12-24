@@ -4,11 +4,12 @@ require('dotenv').config();
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const sharp = require('sharp');
 
 const {
   Client, GatewayIntentBits, EmbedBuilder, ActionRowBuilder,
   ButtonBuilder, ButtonStyle, ModalBuilder, TextInputBuilder,
-  TextInputStyle, StringSelectMenuBuilder, UserSelectMenuBuilder,
+  TextInputStyle, StringSelectMenuBuilder, UserSelectMenuBuilder, AttachmentBuilder,
   ChannelType, PermissionFlagsBits, Events, REST, Routes
 } = require('discord.js');
 
@@ -261,6 +262,56 @@ function addBagItem(userId, product, quantity = 1) {
       unitPrice: String(product.price || '')
     };
   }
+}
+
+function getBagItems(userId) {
+  return Object.values(bagData.users[userId] || {}).filter(item => Number(item.quantity) > 0);
+}
+
+function bagItemPicker(customId, placeholder, items) {
+  return new ActionRowBuilder().addComponents(new StringSelectMenuBuilder().setCustomId(customId).setPlaceholder(placeholder)
+    .addOptions(items.slice(0, 25).map(item => ({
+      label: String(item.name || 'عنصر').slice(0, 100),
+      description: `الكمية المتوفرة: ${Number(item.quantity) || 0}`.slice(0, 100),
+      value: String(item.productId)
+    }))));
+}
+
+async function renderBagImage(userId) {
+  const items = getBagItems(userId).slice(0, 30);
+  const width = 864, height = 1152;
+  const slots = [];
+  for (let i = 0; i < 30; i++) {
+    const col = i % 5, row = Math.floor(i / 5), x = 22 + col * 137.5, y = 214 + row * 140;
+    slots.push(`<rect x="${x}" y="${y}" width="128" height="132" rx="7" fill="#35171b" stroke="#160c10" stroke-width="2"/><rect x="${x}" y="${y+124}" width="128" height="8" rx="3" fill="#d92b35"/>`);
+  }
+  const svg = Buffer.from(`<svg width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg">
+  <defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#09090d"/><stop offset=".55" stop-color="#180c11"/><stop offset="1" stop-color="#09090d"/></linearGradient><filter id="glow"><feGaussianBlur stdDeviation="7"/></filter></defs>
+  <rect width="864" height="1152" fill="url(#bg)"/><circle cx="685" cy="150" r="60" fill="#b80020" opacity=".13" filter="url(#glow)"/>
+  <rect x="22" y="107" width="278" height="38" rx="7" fill="#100d12" stroke="#84212d" stroke-width="2"/><text x="265" y="133" text-anchor="end" fill="#e6dfe1" font-size="20" font-family="Arial">البحث</text>
+  <g fill="#d62d39"><rect x="22" y="157" width="37" height="38" rx="5"/><rect x="68" y="157" width="37" height="38" rx="5"/><rect x="114" y="157" width="37" height="38" rx="5"/><rect x="160" y="157" width="37" height="38" rx="5"/><rect x="206" y="157" width="37" height="38" rx="5"/><rect x="252" y="157" width="48" height="38" rx="5"/></g>
+  <text x="621" y="147" fill="#fff" font-size="29" font-weight="bold" text-anchor="middle" font-family="Arial">الحقيبة</text><path d="M522 165 L722 165 L710 176 L534 176 Z" fill="#d62b38"/>
+  <text x="505" y="176" fill="#c9c3c6" font-size="18" text-anchor="end" font-family="Arial">${items.reduce((n,x)=>n+(Number(x.quantity)||0),0)}/150</text>
+  ${slots.join('')}
+  <rect x="718" y="284" width="130" height="45" rx="10" fill="#d82b37"/><text x="783" y="313" fill="#fff" font-size="22" font-weight="bold" text-anchor="middle" font-family="Arial">استخدام</text>
+  <rect x="718" y="339" width="130" height="43" rx="10" fill="#241217" stroke="#8f2834" stroke-width="2"/><text x="783" y="367" fill="#d7c4c8" font-size="19" text-anchor="middle" font-family="Arial">الكمية</text>
+  <rect x="718" y="391" width="130" height="45" rx="10" fill="#d82b37"/><text x="783" y="420" fill="#fff" font-size="22" font-weight="bold" text-anchor="middle" font-family="Arial">إعطاء ➜</text>
+  <rect x="718" y="454" width="128" height="524" rx="9" fill="#120b10" stroke="#a72a39" stroke-width="2" stroke-dasharray="7 5"/>
+  ${[0,1,2,3,4].map(i=>`<rect x="737" y="${468+i*101}" width="90" height="90" rx="7" fill="#35171b"/><rect x="737" y="${550+i*101}" width="90" height="8" rx="3" fill="#d92b35"/><text x="817" y="${545+i*101}" fill="#c8b8bc" font-size="16" text-anchor="end">${i+1}</text>`).join('')}
+  </svg>`);
+  const composites = [{ input: svg, left: 0, top: 0 }];
+  for (let i = 0; i < items.length; i++) {
+    if (!items[i].imageUrl) continue;
+    try {
+      const response = await fetch(items[i].imageUrl);
+      if (!response.ok) continue;
+      const thumb = await sharp(Buffer.from(await response.arrayBuffer())).resize(96, 78, { fit: 'contain' }).png().toBuffer();
+      composites.push({ input: thumb, left: 38 + (i % 5) * 137.5, top: 222 + Math.floor(i / 5) * 140 });
+    } catch (error) { console.warn('تعذر تحميل صورة عنصر الحقيبة:', error.message); }
+  }
+  const labels = Buffer.from(`<svg width="864" height="1152" xmlns="http://www.w3.org/2000/svg">${items.map((item,i)=>{const x=86+(i%5)*137.5,y=317+Math.floor(i/5)*140,name=String(item.name||'عنصر').replace(/[&<>"]/g,' ').slice(0,15);return `<text x="${x}" y="${y}" fill="#fff" font-size="13" font-weight="bold" text-anchor="middle" font-family="Arial">${name}</text><text x="${x+49}" y="${y-13}" fill="#fff" font-size="15" font-weight="bold" text-anchor="end" font-family="Arial">×${Number(item.quantity)||0}</text>`;}).join('')}</svg>`);
+  composites.push({ input: labels, left: 0, top: 0 });
+  return sharp({ create: { width, height, channels: 4, background: '#09090d' } }).composite(composites).png().toBuffer();
 }
 
 async function loadBankData() {
@@ -2086,15 +2137,91 @@ client.on(Events.InteractionCreate, async interaction => {
       }
 
       if (selected === 'decompose') {
+        bagData.users[interaction.user.id] = {};
+        await saveBagData();
         const embed = makePanelEmbed(
           '__**عزيزي العضو، لقد تم تحللك بنجاح.**__\n\n' +
-          '__**سيتم ربط إزالة جميع أغراض الحقيبة عند تجهيز نظام الحقيبة.**__\n\n' +
+          '__**تمت إزالة جميع أغراض حقيبتك.**__\n\n' +
           '__**نتمنى لكم الصحة.**__'
         );
-
         await interaction.reply({ embeds: [embed], ephemeral: true });
         return;
       }
+    }
+
+    // نظام الحقيبة: عرض الأغراض داخل الخانات في صورة الحقيبة
+    if (interaction.isStringSelectMenu() && interaction.customId === 'bag_menu') {
+      const selected = interaction.values[0], items = getBagItems(interaction.user.id);
+      if (selected === 'show_items') {
+        const image = await renderBagImage(interaction.user.id);
+        await interaction.reply({ content: items.length ? '__**هذه محتويات حقيبتك الحالية.**__' : '__**حقيبتك فارغة حالياً.**__',
+          files: [new AttachmentBuilder(image, { name: 'south-town-bag.png' })], ephemeral: true });
+        return;
+      }
+      if (!items.length) { await safeReply(interaction, 'حقيبتك فارغة، لا توجد أغراض لتنفيذ هذا الإجراء.'); return; }
+      if (selected === 'use_item') {
+        await interaction.reply({ content: '__**اختر العنصر الذي تريد استخدامه. سيتم خصم قطعة واحدة من الكمية.**__',
+          components: [bagItemPicker('bag_use_pick', 'اختر العنصر للاستخدام', items)], ephemeral: true });
+        return;
+      }
+      if (selected === 'give_item') {
+        await interaction.reply({ content: '__**اختر العضو الذي تريد إعطاءه غرضاً من حقيبتك.**__',
+          components: [new ActionRowBuilder().addComponents(new UserSelectMenuBuilder().setCustomId('bag_give_target').setPlaceholder('اختر العضو').setMinValues(1).setMaxValues(1))], ephemeral: true });
+        return;
+      }
+    }
+
+    if (interaction.isUserSelectMenu() && interaction.customId === 'bag_give_target') {
+      const targetId = interaction.values[0];
+      if (targetId === interaction.user.id) { await safeReply(interaction, 'لا يمكنك إعطاء غرض لنفسك.'); return; }
+      const items = getBagItems(interaction.user.id);
+      if (!items.length) { await safeReply(interaction, 'لم تعد لديك أغراض في الحقيبة.'); return; }
+      await interaction.reply({ content: '__**اختر الغرض الذي تريد إعطاءه للعضو المحدد.**__',
+        components: [bagItemPicker(`bag_give_pick_${targetId}`, 'اختر الغرض', items)], ephemeral: true });
+      return;
+    }
+
+    if (interaction.isStringSelectMenu() && interaction.customId.startsWith('bag_give_pick_')) {
+      const targetId = interaction.customId.slice('bag_give_pick_'.length), productId = interaction.values[0];
+      const item = bagData.users[interaction.user.id]?.[productId];
+      if (!item || Number(item.quantity) < 1) { await safeReply(interaction, 'هذا الغرض لم يعد متوفراً في حقيبتك.'); return; }
+      const modal = new ModalBuilder().setCustomId(`bag_give_amount_${targetId}_${productId}`).setTitle('تحديد كمية الغرض');
+      const input = new TextInputBuilder().setCustomId('quantity').setLabel('الكمية المراد إعطاؤها').setPlaceholder('أدخل عدداً صحيحاً').setStyle(TextInputStyle.Short).setMinLength(1).setMaxLength(5).setRequired(true);
+      modal.addComponents(new ActionRowBuilder().addComponents(input));
+      await interaction.showModal(modal);
+      return;
+    }
+
+    if (interaction.isStringSelectMenu() && interaction.customId === 'bag_use_pick') {
+      const productId = interaction.values[0], item = bagData.users[interaction.user.id]?.[productId];
+      if (!item || Number(item.quantity) < 1) { await safeReply(interaction, 'هذا العنصر لم يعد متوفراً في حقيبتك.'); return; }
+      const name = item.name;
+      item.quantity -= 1;
+      const remaining = item.quantity;
+      if (remaining <= 0) delete bagData.users[interaction.user.id][productId];
+      await saveBagData();
+      await safeReply(interaction, `تم استخدام **${name}** بنجاح. المتبقي: **${Math.max(0, remaining)}**`);
+      return;
+    }
+
+    if (interaction.isModalSubmit() && interaction.customId.startsWith('bag_give_amount_')) {
+      const match = interaction.customId.match(/^bag_give_amount_(\d+)_(.+)$/);
+      if (!match) { await safeReply(interaction, 'تعذر تحديد بيانات عملية الإعطاء.'); return; }
+      const [, targetId, productId] = match, quantityText = interaction.fields.getTextInputValue('quantity').trim();
+      if (!/^\d+$/.test(quantityText) || !Number.isSafeInteger(Number(quantityText)) || Number(quantityText) < 1) {
+        await safeReply(interaction, 'أدخل كمية صحيحة أكبر من صفر.'); return;
+      }
+      const quantity = Number(quantityText), source = bagData.users[interaction.user.id]?.[productId];
+      if (!source || Number(source.quantity) < quantity) { await safeReply(interaction, 'الكمية المطلوبة غير متوفرة في حقيبتك.'); return; }
+      const targetMember = await interaction.guild.members.fetch(targetId).catch(() => null);
+      if (!targetMember || targetMember.user.bot) { await safeReply(interaction, 'لم يتم العثور على العضو المستلم.'); return; }
+      const itemName = source.name;
+      addBagItem(targetId, source, quantity);
+      source.quantity -= quantity;
+      if (source.quantity <= 0) delete bagData.users[interaction.user.id][productId];
+      await saveBagData();
+      await safeReply(interaction, `تم إعطاء **${quantity} × ${itemName}** إلى **${targetMember.user.username}** بنجاح.`);
+      return;
     }
 
     // متجر IKEA: فتح قائمة المنتجات
