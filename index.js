@@ -1677,6 +1677,34 @@ client.on(Events.MessageCreate, async message => {
       return;
     }
 
+    // لوحة الوظائف
+    if (message.content.trim() === '-لوحة-وظائف') {
+      const embed = makePanelEmbed(
+        '__**من خلال القائمة في الأسفل يمكنك اختيار الوظيفة التي تريدها.**__\n\n' +
+        '__**An important note that the use of any cheating method is prohibited. If this is explored, the most severe penalties will be followed.**__',
+        '__**نظام الوظائف**__\n__**Job System**__'
+      );
+
+      const menu = new ActionRowBuilder().addComponents(
+        new StringSelectMenuBuilder()
+          .setCustomId('south_jobs_menu')
+          .setPlaceholder('اختر الوظيفة التي تريدها')
+          .addOptions(
+            { label: 'سائق تكسي', description: 'وظيفة سائق تكسي', value: 'taxi', emoji: '🚕' },
+            { label: 'توصيل بيتزا', description: 'وظيفة توصيل البيتزا', value: 'pizza', emoji: '🍕' },
+            { label: 'صيد سمك', description: 'وظيفة صيد سمك', value: 'fishing', emoji: '🎣' },
+            { label: 'تجميع خشب', description: 'وظيفة تجميع الخشب', value: 'wood', emoji: '🪵' },
+            { label: 'استخراج معادن', description: 'وظيفة استخراج المعادن', value: 'mining', emoji: '⛏️' }
+          )
+      );
+
+      await sendPanel(message.channel, {
+        embeds: [embed],
+        components: [menu]
+      });
+      return;
+    }
+
     // لوحة العقارات في الروم المخصص
     if (message.content.trim() === '-لوحة-العقار') {
       const targetChannel = await client.channels.fetch(REAL_ESTATE_CHANNEL_ID).catch(() => null);
@@ -1983,6 +2011,29 @@ client.on(Events.MessageCreate, async message => {
 
 client.on(Events.InteractionCreate, async interaction => {
   try {
+    if (interaction.isStringSelectMenu() && interaction.customId === 'south_jobs_menu') {
+      const jobs = {
+        taxi: { name: 'سائق تكسي', description: 'وظيفة سائق تكسي' },
+        pizza: { name: 'توصيل بيتزا', description: 'وظيفة توصيل البيتزا' },
+        fishing: { name: 'صيد سمك', description: 'وظيفة صيد سمك' },
+        wood: { name: 'تجميع خشب', description: 'وظيفة تجميع الخشب' },
+        mining: { name: 'استخراج معادن', description: 'وظيفة استخراج المعادن' }
+      };
+      const selectedJob = jobs[interaction.values[0]];
+      if (!selectedJob) {
+        await safeReply(interaction, 'الخيار المحدد غير صحيح.');
+        return;
+      }
+      await interaction.reply({
+        embeds: [makePanelEmbed(
+          '__**' + selectedJob.description + '**__',
+          '__**' + selectedJob.name + '**__'
+        )],
+        ephemeral: true
+      });
+      return;
+    }
+
     if (interaction.isChatInputCommand() && interaction.commandName === 'اظافة-عقار') {
       const member = await getMember(interaction);
       if (!hasRole(member, ADMIN_POINTS_ROLE_ID)) {
