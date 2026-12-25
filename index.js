@@ -2221,7 +2221,7 @@ client.on(Events.InteractionCreate, async interaction => {
       await saveRealEstateData();
 
       const receipt = makePanelEmbed(
-        `__**تم شراء العقار وتسجيله باسمك بنجاح!**__\\n\\n__**العقار: ${property.name}**__\\n__**المبلغ المدفوع: ${price.toLocaleString('en-US')}**__\\n__**رقم الآيبان: ${String(account.iban || 'غير متوفر')}**__\\n__**رصيدك المتبقي: ${account.balance.toLocaleString('en-US')}**__`,
+        `__**تم شراء العقار وتسجيله باسمك بنجاح!**__\\n\\n__**العقار:**__ ${property.name}\\n__**المبلغ المدفوع:**__ ${price.toLocaleString('en-US')}\\n__**رقم الآيبان:**__ ${String(account.iban || 'غير متوفر')}\\n\\n━━━━━━━━━━━━━━━━\\n\\n__**${property.name}**__\\n__**النوع:**__ ${property.type === 'house' ? 'منزل' : 'شقة'}\\n__**السعر:**__ ${price.toLocaleString('en-US')}`,
         '__**إيصال شراء عقار**__'
       );
       await interaction.update({ embeds: [receipt], components: [] });
