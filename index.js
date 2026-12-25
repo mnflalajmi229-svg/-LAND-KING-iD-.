@@ -343,8 +343,6 @@ function parseRealEstatePrice(value) {
 }
 
 function realEstateMenu() {
-  const available = realEstateData.properties.filter(property => !property.ownerId);
-  const owned = realEstateData.properties.filter(property => property.ownerId === 'OWNER_PLACEHOLDER');
   const menu = new StringSelectMenuBuilder()
     .setCustomId('south_real_estate_menu')
     .setPlaceholder('اختر خدمة العقارات')
