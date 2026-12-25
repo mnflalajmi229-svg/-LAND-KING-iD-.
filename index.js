@@ -155,6 +155,7 @@ const IDENTITY_DATA_FILE = path.join(DATA_DIR, 'south-identities.json');
 const IKEA_DATA_FILE = path.join(DATA_DIR, 'south-ikea-products.json');
 const BANK_DATA_FILE = path.join(DATA_DIR, 'south-bank-data.json');
 const BAG_DATA_FILE = path.join(DATA_DIR, 'south-bag-data.json');
+const REAL_ESTATE_DATA_FILE = path.join(DATA_DIR, 'south-real-estate-data.json');
 
 // =====================================
 // أدوات عامة
@@ -232,6 +233,7 @@ let identitiesData = { users: {} };
 let ikeaProducts = [];
 let bankData = { users: {}, transactions: [] };
 let bagData = { users: {} };
+let realEstateData = { properties: [] };
 
 async function loadBagData() {
   try {
@@ -313,6 +315,63 @@ async function renderBagImage(userId) {
   const labels = Buffer.from(`<svg width="864" height="1152" xmlns="http://www.w3.org/2000/svg">${items.map((item,i)=>{const x=86+(i%5)*137.5,y=317+Math.floor(i/5)*140,name=String(item.name||'عنصر').replace(/[&<>"]/g,' ').slice(0,15);return `<text x="${x}" y="${y}" fill="#fff" font-size="13" font-weight="bold" text-anchor="middle" font-family="Arial">${name}</text><text x="${x+49}" y="${y-13}" fill="#fff" font-size="15" font-weight="bold" text-anchor="end" font-family="Arial">×${Number(item.quantity)||0}</text>`;}).join('')}</svg>`);
   composites.push({ input: labels, left: 0, top: 0 });
   return sharp({ create: { width, height, channels: 4, background: '#09090d' } }).composite(composites).png().toBuffer();
+}
+
+async function loadRealEstateData() {
+  try {
+    const data = JSON.parse(await fs.readFile(REAL_ESTATE_DATA_FILE, 'utf8'));
+    realEstateData = {
+      properties: Array.isArray(data.properties) ? data.properties : []
+    };
+  } catch {
+    realEstateData = { properties: [] };
+    await saveRealEstateData();
+  }
+}
+
+async function saveRealEstateData() {
+  await fs.mkdir(DATA_DIR, { recursive: true });
+  await fs.writeFile(REAL_ESTATE_DATA_FILE, JSON.stringify(realEstateData, null, 2), 'utf8');
+}
+
+function parseRealEstatePrice(value) {
+  const normalized = String(value || '').replace(/,/g, '').trim();
+  const match = normalized.match(/^(\d+)$/);
+  if (!match) return NaN;
+  const amount = Number(match[1]);
+  return Number.isSafeInteger(amount) && amount > 0 ? amount : NaN;
+}
+
+function realEstateMenu() {
+  const available = realEstateData.properties.filter(property => !property.ownerId);
+  const owned = realEstateData.properties.filter(property => property.ownerId === 'OWNER_PLACEHOLDER');
+  const menu = new StringSelectMenuBuilder()
+    .setCustomId('south_real_estate_menu')
+    .setPlaceholder('اختر خدمة العقارات')
+    .addOptions(
+      { label: 'شراء عقار', description: 'استعراض العقارات المتاحة للشراء', value: 'browse', emoji: '🏢' },
+      { label: 'ممتلكاتي', description: 'عرض العقارات المسجلة باسمك', value: 'owned', emoji: '🏠' }
+    );
+  return new ActionRowBuilder().addComponents(menu);
+}
+
+function availablePropertyMenu(page = 0) {
+  const available = realEstateData.properties.filter(property => !property.ownerId);
+  const pageSize = 25;
+  const totalPages = Math.max(1, Math.ceil(available.length / pageSize));
+  const safePage = Math.min(Math.max(0, page), totalPages - 1);
+  const pageItems = available.slice(safePage * pageSize, (safePage + 1) * pageSize);
+  if (!pageItems.length) return null;
+  return new ActionRowBuilder().addComponents(
+    new StringSelectMenuBuilder()
+      .setCustomId('south_real_estate_pick')
+      .setPlaceholder('اختر العقار الذي ترغب بشرائه')
+      .addOptions(pageItems.map(property => ({
+        label: String(property.name || 'عقار').slice(0, 100),
+        description: `${property.type === 'house' ? 'منزل' : 'شقة'} • ${String(property.price || '').slice(0, 75)}`.slice(0, 100),
+        value: property.id
+      })))
+  );
 }
 
 async function loadBankData() {
@@ -1240,41 +1299,42 @@ client.once(Events.ClientReady, async () => {
   await loadIkeaProducts();
   await loadBankData();
   await loadBagData();
+  await loadRealEstateData();
 
   try {
     const rest = new REST({ version: '10' }).setToken(process.env.TOKEN);
     await rest.put(Routes.applicationCommands(client.user.id), {
-      body: [{
-        name: 'ايكيا',
-        description: 'نشر منتج جديد في ساوث تاون',
-        type: 1,
-        options: [
-          {
-            type: 3,
-            name: 'product_name',
-            description: 'اسم المنتج',
-            required: true
-          },
-          {
-            type: 3,
-            name: 'product_description',
-            description: 'وصف المنتج',
-            required: true
-          },
-          {
-            type: 3,
-            name: 'image_url',
-            description: 'رابط صورة المنتج',
-            required: true
-          },
-          {
-            type: 3,
-            name: 'product_price',
-            description: 'سعر المنتج',
-            required: true
-          }
-        ]
-      }]
+      body: [
+        {
+          name: 'ايكيا',
+          description: 'نشر منتج جديد في ساوث تاون',
+          type: 1,
+          options: [
+            { type: 3, name: 'product_name', description: 'اسم المنتج', required: true },
+            { type: 3, name: 'product_description', description: 'وصف المنتج', required: true },
+            { type: 3, name: 'image_url', description: 'رابط صورة المنتج', required: true },
+            { type: 3, name: 'product_price', description: 'سعر المنتج', required: true }
+          ]
+        },
+        {
+          name: 'اظافة-عقار',
+          description: 'إضافة عقار جديد إلى قائمة العقارات',
+          type: 1,
+          options: [
+            { type: 3, name: 'property_name', description: 'اسم العقار', required: true },
+            {
+              type: 3, name: 'property_type', description: 'نوع العقار', required: true,
+              choices: [
+                { name: 'شقة', value: 'apartment' },
+                { name: 'منزل', value: 'house' }
+              ]
+            },
+            { type: 3, name: 'property_description', description: 'وصف العقار', required: true },
+            { type: 3, name: 'property_price', description: 'سعر العقار بالأرقام', required: true },
+            { type: 3, name: 'image_url', description: 'رابط صورة العقار HTTPS', required: true }
+          ]
+        }
+      ]
     });
     console.log('تم تسجيل أمر /ايكيا بنجاح.');
   } catch (error) {
@@ -1589,6 +1649,32 @@ client.on(Events.MessageCreate, async message => {
       return;
     }
 
+    // لوحة نظام الهاتف
+    if (message.content.trim() === '-لوحة-الجوال') {
+      const embed = makePanelEmbed(
+        '__**من خلال هذا النظام يمكنك التحكم في العقارات وتويتر والمقرات وجهات الاتصال والبنك بكل سهولة.**__\\n\\n' +
+        '__**اختر الخدمة التي تريد استخدامها من الخيارات أدناه.**__',
+        '__**📱 | Phone System**__'
+      );
+      const buttons = new ActionRowBuilder().addComponents(
+        new ButtonBuilder().setCustomId('phone_open_real_estate').setLabel('العقارات').setEmoji('🏢').setStyle(ButtonStyle.Secondary),
+        new ButtonBuilder().setCustomId('phone_open_contacts').setLabel('جهات الاتصال').setEmoji('👥').setStyle(ButtonStyle.Secondary),
+        new ButtonBuilder().setCustomId('phone_open_bank').setLabel('البنك').setEmoji('🏦').setStyle(ButtonStyle.Success)
+      );
+      const menu = new ActionRowBuilder().addComponents(
+        new StringSelectMenuBuilder()
+          .setCustomId('phone_more_services')
+          .setPlaceholder('اختر خدمة أخرى من الهاتف')
+          .addOptions(
+            { label: 'تويتر', description: 'التحكم في حساب تويتر', value: 'twitter', emoji: '📝' },
+            { label: 'المقرات', description: 'خدمات المقرات', value: 'headquarters', emoji: '🏠' },
+            { label: 'مخالفاتي', description: 'عرض المخالفات', value: 'violations', emoji: '⚠️' }
+          )
+      );
+      await sendPanel(message.channel, { embeds: [embed], components: [buttons, menu] });
+      return;
+    }
+
     // لوحة SOUTH Bank
     if (message.content.trim() === '-لوحة-بنك') {
       const embed = makePanelEmbed(
@@ -1847,6 +1933,54 @@ client.on(Events.MessageCreate, async message => {
 
 client.on(Events.InteractionCreate, async interaction => {
   try {
+    if (interaction.isChatInputCommand() && interaction.commandName === 'اظافة-عقار') {
+      const member = await getMember(interaction);
+      if (!hasRole(member, ADMIN_POINTS_ROLE_ID)) {
+        await safeReply(interaction, 'ما عندك صلاحية استخدام هذا الأمر.');
+        return;
+      }
+
+      const name = interaction.options.getString('property_name', true).trim();
+      const type = interaction.options.getString('property_type', true);
+      const description = interaction.options.getString('property_description', true).trim();
+      const priceText = interaction.options.getString('property_price', true).trim();
+      const imageUrl = interaction.options.getString('image_url', true).trim();
+      const price = parseRealEstatePrice(priceText);
+
+      let parsedUrl;
+      try { parsedUrl = new URL(imageUrl); } catch {
+        await safeReply(interaction, 'رابط صورة العقار غير صحيح.');
+        return;
+      }
+      if (parsedUrl.protocol !== 'https:') {
+        await safeReply(interaction, 'رابط صورة العقار يجب أن يبدأ بـ https://');
+        return;
+      }
+      if (!name || !description || !['apartment', 'house'].includes(type) || !Number.isSafeInteger(price)) {
+        await safeReply(interaction, 'تأكد من إدخال اسم ووصف صحيحين، وسعر صحيح بالأرقام فقط أكبر من صفر.');
+        return;
+      }
+
+      const property = {
+        id: crypto.randomUUID(),
+        name: name.slice(0, 100),
+        type,
+        description: description.slice(0, 3500),
+        price,
+        imageUrl,
+        ownerId: null,
+        addedBy: interaction.user.id,
+        addedAt: Date.now(),
+        purchasedAt: null
+      };
+      realEstateData.properties.push(property);
+      await saveRealEstateData();
+      await safeReply(interaction,
+        `تمت إضافة العقار **${property.name}** بنجاح إلى نظام العقارات.\\nالنوع: **${type === 'house' ? 'منزل' : 'شقة'}**\\nالسعر: **${price.toLocaleString('en-US')}**`
+      );
+      return;
+    }
+
     if (interaction.isChatInputCommand() && interaction.commandName === 'ايكيا') {
       const member = await getMember(interaction);
       if (!hasRole(member, ADMIN_POINTS_ROLE_ID)) {
@@ -1893,6 +2027,144 @@ client.on(Events.InteractionCreate, async interaction => {
       await safeReply(interaction, `تمت إضافة المنتج **${product.name}** إلى قائمة متجر IKEA بنجاح.\nالسعر: **${product.price}**`);
       return;
     }
+    // فتح خدمات الهاتف
+    if (interaction.isButton() && interaction.customId === 'phone_open_real_estate') {
+      const embed = makePanelEmbed(
+        '__**مرحباً بك في نظام العقارات. يمكنك استعراض العقارات المتاحة أو مشاهدة ممتلكاتك المسجلة باسمك.**__',
+        '__**🏢 | Real Estate System**__'
+      );
+      await interaction.reply({ embeds: [embed], components: [realEstateMenu()], ephemeral: true });
+      return;
+    }
+
+    if (interaction.isButton() && interaction.customId === 'phone_open_bank') {
+      const embed = makePanelEmbed(
+        '__**أهلاً بك في SOUTH Bank، اختر الخدمة البنكية المطلوبة من القائمة أدناه.**__',
+        '__**SOUTH Bank**__'
+      );
+      const menu = new ActionRowBuilder().addComponents(
+        new StringSelectMenuBuilder().setCustomId('south_bank_menu').setPlaceholder('اختر الخدمة البنكية المطلوبة').addOptions(
+          { label: 'إنشاء حساب', description: 'إنشاء حساب بنكي جديد', value: 'create_bank_account', emoji: '🏦' },
+          { label: 'كشف الحساب', description: 'عرض كشف حسابك البنكي', value: 'bank_statement', emoji: '📄' },
+          { label: 'تحويل مال', description: 'تحويل الأموال إلى عضو آخر', value: 'bank_transfer', emoji: '💸' }
+        )
+      );
+      await interaction.reply({ embeds: [embed], components: [menu], ephemeral: true });
+      return;
+    }
+
+    if (interaction.isButton() && interaction.customId === 'phone_open_contacts') {
+      await safeReply(interaction, 'خدمة جهات الاتصال ستُفعّل ضمن تحديثات نظام الهاتف القادمة.');
+      return;
+    }
+
+    if (interaction.isStringSelectMenu() && interaction.customId === 'phone_more_services') {
+      const selected = interaction.values[0];
+      if (selected === 'twitter') {
+        const embed = new EmbedBuilder().setColor('#1DA1F2').setTitle('SOUTH TOWN | Twitter')
+          .setDescription('__**اختر خدمة تويتر من القائمة أدناه.**__');
+        await interaction.reply({ embeds: [embed], components: [twitterMenu()], ephemeral: true });
+        return;
+      }
+      const labels = { headquarters: 'المقرات', violations: 'المخالفات' };
+      await safeReply(interaction, `خدمة **${labels[selected] || 'الهاتف'}** ستُفعّل ضمن تحديثات نظام الهاتف القادمة.`);
+      return;
+    }
+
+    // قائمة العقارات: استعراض المتاح أو عرض الممتلكات
+    if (interaction.isStringSelectMenu() && interaction.customId === 'south_real_estate_menu') {
+      const selected = interaction.values[0];
+      if (selected === 'browse') {
+        const available = realEstateData.properties.filter(property => !property.ownerId);
+        const embed = makePanelEmbed(
+          available.length
+            ? `__**العقارات المتاحة حالياً: ${available.length}**__\\nاختر العقار الذي ترغب بشرائه من القائمة أدناه.`
+            : '__**لا توجد عقارات متاحة للبيع حالياً.**__',
+          '__**قائمة العقارات المتاحة**__'
+        );
+        const row = availablePropertyMenu(0);
+        await interaction.reply({ embeds: [embed], components: row ? [row] : [], ephemeral: true });
+        return;
+      }
+      if (selected === 'owned') {
+        const owned = realEstateData.properties.filter(property => property.ownerId === interaction.user.id);
+        const description = owned.length
+          ? owned.map((property, index) => `__**${index + 1}. ${property.name} — ${property.price.toLocaleString('en-US')}**__`).join('\\n')
+          : '__**لا توجد عقارات مسجلة باسمك حتى الآن.**__';
+        await interaction.reply({ embeds: [makePanelEmbed(description, '__**ممتلكاتي العقارية**__')], ephemeral: true });
+        return;
+      }
+    }
+
+    // اختيار عقار لعرض تفاصيله قبل الشراء
+    if (interaction.isStringSelectMenu() && interaction.customId === 'south_real_estate_pick') {
+      const property = realEstateData.properties.find(item => item.id === interaction.values[0] && !item.ownerId);
+      if (!property) {
+        await safeReply(interaction, 'هذا العقار لم يعد متاحاً للبيع.');
+        return;
+      }
+      const embed = new EmbedBuilder()
+        .setColor('#D60000')
+        .setTitle(property.name)
+        .setDescription(
+          `${property.description}\\n\\n**النوع: ${property.type === 'house' ? 'منزل' : 'شقة'}**\\n**السعر: ${Number(property.price).toLocaleString('en-US')}**`
+        )
+        .setImage(property.imageUrl)
+        .setFooter({ text: 'SOUTH TOWN | Real Estate' });
+      const row = new ActionRowBuilder().addComponents(
+        new ButtonBuilder().setCustomId(`south_property_buy_${property.id}`)
+          .setLabel('تأكيد الشراء').setEmoji('🏠').setStyle(ButtonStyle.Success)
+      );
+      await interaction.reply({ embeds: [embed], components: [row], ephemeral: true });
+      return;
+    }
+
+    // شراء العقار: خصم المبلغ وتسجيل الملكية وكشف الحساب
+    if (interaction.isButton() && interaction.customId.startsWith('south_property_buy_')) {
+      const propertyId = interaction.customId.slice('south_property_buy_'.length);
+      const property = realEstateData.properties.find(item => item.id === propertyId);
+      if (!property || property.ownerId) {
+        await safeReply(interaction, 'عذراً، هذا العقار تم بيعه مسبقاً ولم يعد متاحاً.');
+        return;
+      }
+      const account = bankData.users[interaction.user.id];
+      if (!account) {
+        await safeReply(interaction, 'لا يوجد لديك حساب في SOUTH Bank. أنشئ حساباً بنكياً أولاً حتى تتمكن من شراء العقار.');
+        return;
+      }
+      const price = parseRealEstatePrice(property.price);
+      if (!Number.isSafeInteger(price)) {
+        await safeReply(interaction, 'سعر العقار غير صالح. يرجى إبلاغ الإدارة.');
+        return;
+      }
+      const balance = Number(account.balance) || 0;
+      if (balance < price) {
+        await safeReply(interaction, `رصيدك غير كافٍ لشراء هذا العقار.\\nالسعر: **${price.toLocaleString('en-US')}**\\nرصيدك الحالي: **${balance.toLocaleString('en-US')}**`);
+        return;
+      }
+
+      account.balance = balance - price;
+      property.ownerId = interaction.user.id;
+      property.purchasedAt = Date.now();
+      bankData.transactions.push({
+        userId: interaction.user.id,
+        type: 'real_estate_purchase',
+        amount: price,
+        description: `شراء عقار: ${property.name}`,
+        propertyId: property.id,
+        createdAt: Date.now()
+      });
+      await saveBankData();
+      await saveRealEstateData();
+
+      const receipt = makePanelEmbed(
+        `__**تم شراء العقار وتسجيله باسمك بنجاح!**__\\n\\n__**العقار: ${property.name}**__\\n__**المبلغ المدفوع: ${price.toLocaleString('en-US')}**__\\n__**رقم الآيبان: ${String(account.iban || 'غير متوفر')}**__\\n__**رصيدك المتبقي: ${account.balance.toLocaleString('en-US')}**__`,
+        '__**إيصال شراء عقار**__'
+      );
+      await interaction.update({ embeds: [receipt], components: [] });
+      return;
+    }
+
     // SOUTH Bank: اختيار الخدمة البنكية
     if (interaction.isStringSelectMenu() && interaction.customId === 'south_bank_menu') {
       const selected = interaction.values[0];
