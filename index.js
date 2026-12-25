@@ -156,6 +156,7 @@ const IKEA_DATA_FILE = path.join(DATA_DIR, 'south-ikea-products.json');
 const BANK_DATA_FILE = path.join(DATA_DIR, 'south-bank-data.json');
 const BAG_DATA_FILE = path.join(DATA_DIR, 'south-bag-data.json');
 const REAL_ESTATE_DATA_FILE = path.join(DATA_DIR, 'south-real-estate-data.json');
+const REAL_ESTATE_CHANNEL_ID = '1585724057771581521';
 
 // =====================================
 // أدوات عامة
@@ -359,7 +360,14 @@ function availablePropertyMenu(page = 0) {
   const totalPages = Math.max(1, Math.ceil(available.length / pageSize));
   const safePage = Math.min(Math.max(0, page), totalPages - 1);
   const pageItems = available.slice(safePage * pageSize, (safePage + 1) * pageSize);
-  if (!pageItems.length) return null;
+  if (!pageItems.length) {
+    return new ActionRowBuilder().addComponents(
+      new StringSelectMenuBuilder()
+        .setCustomId('south_real_estate_pick')
+        .setPlaceholder('لا توجد عقارات متاحة حالياً')
+        .addOptions({ label: 'لا توجد عقارات متاحة', value: 'no_properties', description: 'سيتم عرض العقارات بعد إضافتها' })
+    );
+  }
   return new ActionRowBuilder().addComponents(
     new StringSelectMenuBuilder()
       .setCustomId('south_real_estate_pick')
@@ -1647,6 +1655,28 @@ client.on(Events.MessageCreate, async message => {
       return;
     }
 
+    // لوحة العقارات في الروم المخصص
+    if (message.content.trim() === '-لوحة-العقار') {
+      const targetChannel = await client.channels.fetch(REAL_ESTATE_CHANNEL_ID).catch(() => null);
+      if (!targetChannel || !targetChannel.isTextBased() || !targetChannel.send) {
+        await message.reply('تعذر العثور على روم العقارات المحدد. تأكد من آيدي الروم وصلاحية البوت.');
+        return;
+      }
+
+      const embed = makePanelEmbed(
+        '__**نظام الشقق والمنازل**__\\n\\n' +
+        '__**يرجى الضغط على القائمة الموجودة في الأسفل لعرض قائمة المنازل والشقق المتاحة لديك، حيث ستظهر لك جميع الخيارات المتوفرة للسكن وبعد ظهور القائمة يجب عليك اختيار المنزل أو الشقة التي ترغب بها والتي تناسبك لإكمال العملية بكل سهولة.**__\\n\\n' +
+        '__**❗ Please press the bottom menu to display the list of available apartments and houses. Then select the property you want to continue.**__',
+        '__**🏢 | Real Estate System**__'
+      );
+      await sendPanel(targetChannel, {
+        embeds: [embed],
+        components: [availablePropertyMenu(0)]
+      });
+      await message.reply('تم إرسال لوحة العقارات في الروم المحدد بنجاح.');
+      return;
+    }
+
     // لوحة نظام الهاتف
     if (message.content.trim() === '-لوحة-الجوال') {
       const embed = makePanelEmbed(
@@ -2096,6 +2126,10 @@ client.on(Events.InteractionCreate, async interaction => {
 
     // اختيار عقار لعرض تفاصيله قبل الشراء
     if (interaction.isStringSelectMenu() && interaction.customId === 'south_real_estate_pick') {
+      if (interaction.values[0] === 'no_properties') {
+        await safeReply(interaction, 'لا توجد عقارات متاحة حالياً. تابعنا بعد إضافة العقارات من أمر /اظافة-عقار.');
+        return;
+      }
       const property = realEstateData.properties.find(item => item.id === interaction.values[0] && !item.ownerId);
       if (!property) {
         await safeReply(interaction, 'هذا العقار لم يعد متاحاً للبيع.');
