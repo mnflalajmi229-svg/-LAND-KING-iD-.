@@ -380,6 +380,28 @@ function availablePropertyMenu(page = 0) {
   );
 }
 
+async function refreshRealEstatePanel() {
+  const channel = await client.channels.fetch(REAL_ESTATE_CHANNEL_ID).catch(() => null);
+  if (!channel || !channel.isTextBased() || !channel.messages?.fetch) {
+    throw new Error('تعذر الوصول إلى روم العقارات لتحديث القائمة.');
+  }
+
+  const messages = await channel.messages.fetch({ limit: 50 });
+  const panelMessage = messages.find(msg =>
+    msg.author?.id === client.user.id &&
+    msg.components?.some(row =>
+      row.components?.some(component => component.customId === 'south_real_estate_pick')
+    )
+  );
+
+  if (!panelMessage) {
+    throw new Error('لم يتم العثور على لوحة العقارات. أرسل الأمر -لوحة-العقار أولاً.');
+  }
+
+  await panelMessage.edit({ components: [availablePropertyMenu(0)] });
+  return panelMessage;
+}
+
 async function loadBankData() {
   try {
     const data = JSON.parse(await fs.readFile(BANK_DATA_FILE, 'utf8'));
@@ -2003,8 +2025,17 @@ client.on(Events.InteractionCreate, async interaction => {
       };
       realEstateData.properties.push(property);
       await saveRealEstateData();
+
+      let panelUpdated = false;
+      try {
+        await refreshRealEstatePanel();
+        panelUpdated = true;
+      } catch (panelError) {
+        console.error('تعذر تحديث قائمة العقارات تلقائياً:', panelError);
+      }
+
       await safeReply(interaction,
-        `تمت إضافة العقار **${property.name}** بنجاح إلى نظام العقارات.\\nالنوع: **${type === 'house' ? 'منزل' : 'شقة'}**\\nالسعر: **${price.toLocaleString('en-US')}**`
+        `تمت إضافة العقار **${property.name}** بنجاح إلى نظام العقارات.\\nالنوع: **${type === 'house' ? 'منزل' : 'شقة'}**\\nالسعر: **${price.toLocaleString('en-US')}**\\n${panelUpdated ? 'وتم تحديث قائمة العقارات في الروم تلقائياً.' : 'أُضيف العقار، لكن تعذر تحديث اللوحة. أعد إرسال -لوحة-العقار بعد التأكد من صلاحيات البوت.'}`
       );
       return;
     }
