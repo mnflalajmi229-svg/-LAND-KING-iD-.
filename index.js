@@ -1664,9 +1664,9 @@ client.on(Events.MessageCreate, async message => {
       }
 
       const embed = makePanelEmbed(
-        '__**نظام الشقق والمنازل**__\\n\\n' +
-        '__**يرجى الضغط على القائمة الموجودة في الأسفل لعرض قائمة المنازل والشقق المتاحة لديك، حيث ستظهر لك جميع الخيارات المتوفرة للسكن وبعد ظهور القائمة يجب عليك اختيار المنزل أو الشقة التي ترغب بها والتي تناسبك لإكمال العملية بكل سهولة.**__\\n\\n' +
-        '__**❗ Please press the bottom menu to display the list of available apartments and houses. Then select the property you want to continue.**__',
+        '__**نظام الشقق والمنازل**__\n\n' +
+        '__**يرجى الضغط على القائمة الموجودة في الأسفل لعرض قائمة المنازل والشقق المتاحة لديك، حيث ستظهر لك جميع الخيارات المتوفرة للسكن وبعد ظهور القائمة يجب عليك اختيار المنزل أو الشقة التي ترغب بها والتي تناسبك لإكمال العملية بكل سهولة.**__\n\n' +
+        '__**❗ Please press the bottom menu to display the List of available apartments and houses. Then select the property you want to continue.**__',
         '__**🏢 | Real Estate System**__'
       );
       await sendPanel(targetChannel, {
@@ -1680,7 +1680,7 @@ client.on(Events.MessageCreate, async message => {
     // لوحة نظام الهاتف
     if (message.content.trim() === '-لوحة-الجوال') {
       const embed = makePanelEmbed(
-        '__**من خلال هذا النظام يمكنك التحكم في العقارات وتويتر والمقرات وجهات الاتصال والبنك بكل سهولة.**__\\n\\n' +
+        '__**من خلال هذا النظام يمكنك التحكم في العقارات وتويتر والمقرات وجهات الاتصال والبنك بكل سهولة.**__\n\n' +
         '__**اختر الخدمة التي تريد استخدامها من الخيارات أدناه.**__',
         '__**📱 | Phone System**__'
       );
