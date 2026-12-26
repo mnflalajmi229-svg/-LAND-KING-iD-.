@@ -1788,23 +1788,32 @@ client.on(Events.MessageCreate, async message => {
       }
 
       if (!message.guild.members.me.permissions.has(PermissionFlagsBits.ManageChannels)) {
-        await message.reply('البوت يحتاج صلاحية Manage Channels لإنشاء الأقسام والرومات.');
+        await message.reply('البوت يحتاج صلاحية Manage Channels لتعديل صلاحيات أقسام الوظائف.');
         return;
       }
 
-      const jobsToCreate = [
-        { key: 'pizza', display: 'Pizza', category: 'ST | Pizza', roleId: '1586168065006247936' },
-        { key: 'fishing', display: 'Fishing', category: 'ST | Fishing', roleId: '1586168296481497199' },
-        { key: 'wood', display: 'Wood', category: 'ST | Wood', roleId: '1586168606968774768' },
-        { key: 'mining', display: 'Mining', category: 'ST | Mining', roleId: '1586169058091339787' }
+      // هذا الأمر لا ينشئ أو يحذف أي قنوات أو أقسام؛ يحدّث صلاحيات الموجود فقط.
+      const jobsToUpdate = [
+        { key: 'pizza', category: 'ST | Pizza', roleId: '1586168065006247936' },
+        { key: 'fishing', category: 'ST | Fishing', roleId: '1586168296481497199' },
+        { key: 'wood', category: 'ST | Wood', roleId: '1586168606968774768' },
+        { key: 'mining', category: 'ST | Mining', roleId: '1586169058091339787' }
       ];
 
-      await message.reply('بدأ إنشاء أقسام ورومات الوظائف...');
+      const updated = [];
+      const missing = [];
 
-      const created = [];
-      const skipped = [];
+      for (const job of jobsToUpdate) {
+        const category = message.guild.channels.cache.find(channel =>
+          channel.type === ChannelType.GuildCategory &&
+          channel.name.toLowerCase() === job.category.toLowerCase()
+        );
 
-      for (const job of jobsToCreate) {
+        if (!category) {
+          missing.push(job.category);
+          continue;
+        }
+
         const workPermissionOverwrites = [
           {
             id: message.guild.roles.everyone.id,
@@ -1817,65 +1826,34 @@ client.on(Events.MessageCreate, async message => {
           }
         ];
 
-        let category = message.guild.channels.cache.find(channel =>
-          channel.type === ChannelType.GuildCategory &&
-          channel.name.toLowerCase() === job.category.toLowerCase()
-        );
-
-        if (!category) {
-          category = await message.guild.channels.create({
-            name: job.category,
-            type: ChannelType.GuildCategory,
-            permissionOverwrites: workPermissionOverwrites,
-            reason: 'إنشاء قسم وظيفة خاص في SOUTH TOWN'
-          });
-          created.push(job.category);
-        } else {
-          skipped.push(job.category);
-        }
-
-        // تطبيق الخصوصية على القسم حتى تشمل القنوات التابعة له.
+        // تحديث صلاحيات القسم الموجود فقط.
         await category.permissionOverwrites.set(
           workPermissionOverwrites,
-          'تقييد مشاهدة قسم الوظيفة على رتبة الوظيفة المحددة'
+          'تحديث خصوصية قسم الوظيفة الموجود دون إنشاء قنوات'
         );
 
-        const channelNames = [
-          `st║${job.key} ﹣ rules`,
-          `st║${job.key}﹣location`,
-          `st║${job.key}`
-        ];
+        // تحديث صلاحيات الرومات الموجودة داخل القسم فقط.
+        const childChannels = message.guild.channels.cache.filter(channel =>
+          channel.parentId === category.id &&
+          (channel.type === ChannelType.GuildText || channel.type === ChannelType.GuildAnnouncement)
+        );
 
-        for (const channelName of channelNames) {
-          const exists = message.guild.channels.cache.find(channel =>
-            channel.type === ChannelType.GuildText &&
-            channel.parentId === category.id &&
-            channel.name.toLowerCase() === channelName.toLowerCase()
+        for (const channel of childChannels.values()) {
+          await channel.permissionOverwrites.set(
+            workPermissionOverwrites,
+            'تحديث خصوصية روم الوظيفة الموجود دون إنشاء قنوات'
           );
-
-          if (exists) {
-            await exists.permissionOverwrites.set(
-              workPermissionOverwrites,
-              'تقييد مشاهدة وكتابة روم الوظيفة'
-            );
-            continue;
-          }
-
-          await message.guild.channels.create({
-            name: channelName,
-            type: ChannelType.GuildText,
-            parent: category.id,
-            permissionOverwrites: workPermissionOverwrites,
-            reason: 'إنشاء روم وظيفة خاص في SOUTH TOWN'
-          });
         }
+
+        updated.push(job.category);
       }
 
-      await message.channel.send(
-        '__**تم تجهيز أقسام الوظائف بنجاح.**__\n' +
-        '__**الوظائف التي تم تجهيزها: Pizza و Fishing و Wood و Mining.**__\n' +
-        '__**قسم Taxi لم يتم لمسه لأنه مجهز مسبقاً.**__'
-      );
+      let resultText = '__**تم تحديث صلاحيات أقسام الوظائف الموجودة.**__';
+      if (updated.length) resultText += '\n__**تم التحديث:**__ ' + updated.join('، ');
+      if (missing.length) resultText += '\n__**أقسام لم يتم العثور عليها وتُركت دون تغيير:**__ ' + missing.join('، ');
+      resultText += '\n__**لم يتم إنشاء أو حذف أي روم أو كاتقوري.**__';
+
+      await message.channel.send(resultText);
       return;
     }
 
