@@ -2013,21 +2013,45 @@ client.on(Events.InteractionCreate, async interaction => {
   try {
     if (interaction.isStringSelectMenu() && interaction.customId === 'south_jobs_menu') {
       const jobs = {
-        taxi: { name: 'سائق تكسي', description: 'وظيفة سائق تكسي' },
-        pizza: { name: 'توصيل بيتزا', description: 'وظيفة توصيل البيتزا' },
-        fishing: { name: 'صيد سمك', description: 'وظيفة صيد سمك' },
-        wood: { name: 'تجميع خشب', description: 'وظيفة تجميع الخشب' },
-        mining: { name: 'استخراج معادن', description: 'وظيفة استخراج المعادن' }
+        taxi: { name: 'سائق تكسي', description: 'وظيفة سائق تكسي', roleId: '1586167897808445460' },
+        pizza: { name: 'توصيل بيتزا', description: 'وظيفة توصيل البيتزا', roleId: '1586168065006247936' },
+        fishing: { name: 'صيد سمك', description: 'وظيفة صيد سمك', roleId: '1586168296481497199' },
+        wood: { name: 'تجميع خشب', description: 'وظيفة تجميع الخشب', roleId: '1586168606968774768' },
+        mining: { name: 'استخراج معادن', description: 'وظيفة استخراج المعادن', roleId: '1586169058091339787' }
       };
       const selectedJob = jobs[interaction.values[0]];
       if (!selectedJob) {
         await safeReply(interaction, 'الخيار المحدد غير صحيح.');
         return;
       }
+
+      const member = await getMember(interaction);
+      if (!member || !member.roles?.add || !member.roles?.remove) {
+        await safeReply(interaction, 'تعذر الوصول إلى رتبك. حاول مرة أخرى.');
+        return;
+      }
+
+      const allJobRoleIds = Object.values(jobs).map(job => job.roleId);
+      const rolesToRemove = allJobRoleIds.filter(roleId =>
+        roleId !== selectedJob.roleId && member.roles.cache.has(roleId)
+      );
+
+      try {
+        if (rolesToRemove.length) await member.roles.remove(rolesToRemove, 'تغيير وظيفة العضو في SOUTH TOWN');
+        if (!member.roles.cache.has(selectedJob.roleId)) {
+          await member.roles.add(selectedJob.roleId, 'اختيار وظيفة في SOUTH TOWN');
+        }
+      } catch (error) {
+        console.error('تعذر تحديث رتبة الوظيفة:', error);
+        await safeReply(interaction, 'ما قدرت أغيّر رتبتك. تأكد أن رتبة البوت أعلى من رتب الوظائف ولديه صلاحية Manage Roles.');
+        return;
+      }
+
       await interaction.reply({
         embeds: [makePanelEmbed(
-          '__**' + selectedJob.description + '**__',
-          '__**' + selectedJob.name + '**__'
+          '__**تم تعيينك في وظيفة ' + selectedJob.name + ' بنجاح!**__\\n' +
+          '__**تم استبدال أي رتبة وظيفية سابقة برتبتك الجديدة.**__',
+          '__**Job System | تم اختيار الوظيفة**__'
         )],
         ephemeral: true
       });
