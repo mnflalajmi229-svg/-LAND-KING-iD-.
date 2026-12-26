@@ -2049,7 +2049,7 @@ client.on(Events.InteractionCreate, async interaction => {
 
       await interaction.reply({
         embeds: [makePanelEmbed(
-          '__**تم تعيينك في وظيفة ' + selectedJob.name + ' بنجاح!**__\\n' +
+          '__**تم تعيينك في وظيفة ' + selectedJob.name + ' بنجاح!**__\n' +
           '__**تم استبدال أي رتبة وظيفية سابقة برتبتك الجديدة.**__',
           '__**Job System | تم اختيار الوظيفة**__'
         )],
