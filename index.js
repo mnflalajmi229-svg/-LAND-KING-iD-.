@@ -1677,6 +1677,79 @@ client.on(Events.MessageCreate, async message => {
       return;
     }
 
+    // إنشاء أقسام ورومات الوظائف
+    if (message.content.trim() === '-ابداء') {
+      if (!hasAdminCommandRole) {
+        await message.reply('ما عندك صلاحية استخدام هذا الأمر.');
+        return;
+      }
+
+      if (!message.guild.members.me.permissions.has(PermissionFlagsBits.ManageChannels)) {
+        await message.reply('البوت يحتاج صلاحية Manage Channels لإنشاء الأقسام والرومات.');
+        return;
+      }
+
+      const jobsToCreate = [
+        { key: 'pizza', display: 'Pizza', category: 'ST | Pizza' },
+        { key: 'fishing', display: 'Fishing', category: 'ST | Fishing' },
+        { key: 'wood', display: 'Wood', category: 'ST | Wood' },
+        { key: 'mining', display: 'Mining', category: 'ST | Mining' }
+      ];
+
+      await message.reply('بدأ إنشاء أقسام ورومات الوظائف...');
+
+      const created = [];
+      const skipped = [];
+
+      for (const job of jobsToCreate) {
+        let category = message.guild.channels.cache.find(channel =>
+          channel.type === ChannelType.GuildCategory &&
+          channel.name.toLowerCase() === job.category.toLowerCase()
+        );
+
+        if (!category) {
+          category = await message.guild.channels.create({
+            name: job.category,
+            type: ChannelType.GuildCategory,
+            reason: 'إنشاء قسم وظيفة في SOUTH TOWN'
+          });
+          created.push(job.category);
+        } else {
+          skipped.push(job.category);
+        }
+
+        const channelNames = [
+          `st║${job.key} ﹣ rules`,
+          `st║${job.key}﹣location`,
+          `st║${job.key}`
+        ];
+
+        for (const channelName of channelNames) {
+          const exists = message.guild.channels.cache.find(channel =>
+            channel.type === ChannelType.GuildText &&
+            channel.parentId === category.id &&
+            channel.name.toLowerCase() === channelName.toLowerCase()
+          );
+
+          if (exists) continue;
+
+          await message.guild.channels.create({
+            name: channelName,
+            type: ChannelType.GuildText,
+            parent: category.id,
+            reason: 'إنشاء رومات وظيفة في SOUTH TOWN'
+          });
+        }
+      }
+
+      await message.channel.send(
+        '__**تم تجهيز أقسام الوظائف بنجاح.**__\\n' +
+        '__**الوظائف التي تم تجهيزها: Pizza و Fishing و Wood و Mining.**__\\n' +
+        '__**قسم Taxi لم يتم لمسه لأنه مجهز مسبقاً.**__'
+      );
+      return;
+    }
+
     // لوحة الوظائف
     if (message.content.trim() === '-لوحة-وظائف') {
       const embed = makePanelEmbed(
