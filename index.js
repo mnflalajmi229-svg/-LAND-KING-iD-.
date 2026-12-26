@@ -1814,37 +1814,66 @@ client.on(Events.MessageCreate, async message => {
           continue;
         }
 
-        const workPermissionOverwrites = [
+        const messagePermissions = [
+          PermissionFlagsBits.SendMessages,
+          PermissionFlagsBits.SendMessagesInThreads,
+          PermissionFlagsBits.CreatePublicThreads,
+          PermissionFlagsBits.CreatePrivateThreads
+        ];
+        const allowedWorkChatIds = new Set([
+          '1586189295033516065',
+          '1586189301929091143',
+          '1586189306123522099',
+          '1586189311617802310'
+        ]);
+
+        // القسم نفسه يمنع الكتابة وإنشاء المحادثات للرتبة، وتُستثنى الرومات المحددة أدناه.
+        const categoryPermissionOverwrites = [
           {
             id: message.guild.roles.everyone.id,
-            deny: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages]
+            deny: [PermissionFlagsBits.ViewChannel, ...messagePermissions]
           },
           {
             id: job.roleId,
-            allow: [
-              PermissionFlagsBits.ViewChannel,
-              PermissionFlagsBits.ReadMessageHistory,
-              PermissionFlagsBits.SendMessages
-            ]
+            allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.ReadMessageHistory],
+            deny: messagePermissions
           }
         ];
 
-        // تحديث صلاحيات القسم الموجود فقط.
         await category.permissionOverwrites.set(
-          workPermissionOverwrites,
-          'تحديث خصوصية قسم الوظيفة الموجود دون إنشاء قنوات'
+          categoryPermissionOverwrites,
+          'قفل صلاحيات الكتابة والمحادثات في قسم الوظيفة'
         );
 
-        // تحديث صلاحيات الرومات الموجودة داخل القسم فقط.
+        // تحديث الرومات الموجودة فقط: السماح في الرومات الأربعة المحددة، والمنع في البقية.
         const childChannels = message.guild.channels.cache.filter(channel =>
           channel.parentId === category.id &&
           (channel.type === ChannelType.GuildText || channel.type === ChannelType.GuildAnnouncement)
         );
 
         for (const channel of childChannels.values()) {
+          const isAllowedWorkChat = allowedWorkChatIds.has(channel.id);
+          const channelPermissionOverwrites = [
+            {
+              id: message.guild.roles.everyone.id,
+              deny: [PermissionFlagsBits.ViewChannel, ...messagePermissions]
+            },
+            {
+              id: job.roleId,
+              allow: [
+                PermissionFlagsBits.ViewChannel,
+                PermissionFlagsBits.ReadMessageHistory,
+                ...(isAllowedWorkChat ? messagePermissions : [])
+              ],
+              deny: isAllowedWorkChat ? [] : messagePermissions
+            }
+          ];
+
           await channel.permissionOverwrites.set(
-            workPermissionOverwrites,
-            'تحديث خصوصية روم الوظيفة الموجود دون إنشاء قنوات'
+            channelPermissionOverwrites,
+            isAllowedWorkChat
+              ? 'السماح بالكتابة في روم الوظيفة المستثنى'
+              : 'قفل الكتابة وإنشاء المحادثات في روم الوظيفة'
           );
         }
 
