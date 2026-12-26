@@ -1710,10 +1710,10 @@ client.on(Events.MessageCreate, async message => {
 
       activeWorkSessions.set(message.author.id, true);
       const workEmbed = makePanelEmbed(
-        '__**عزيزي العضو، تم بدء العمل.**__\\n\\n' +
-        '__**يرجى الانتظار دقيقة حتى تنتهي النوبة الحالية، ولديك 5 نوبات. بعد الانتهاء منها تستلم راتبك.**__\\n\\n' +
-        '__**الوظيفة:**__ ' + job.name + '\\n' +
-        '__**النوبات المنجزة:**__ 0 / 5\\n' +
+        '__**عزيزي العضو، تم بدء العمل.**__\n\n' +
+        '__**يرجى الانتظار دقيقة حتى تنتهي النوبة الحالية، ولديك 5 نوبات. بعد الانتهاء منها تستلم راتبك.**__\n\n' +
+        '__**الوظيفة:**__ ' + job.name + '\n' +
+        '__**النوبات المنجزة:**__ 0 / 5\n' +
         '__**الراتب بعد إكمال العمل:**__ 2,500    if (message.content.trim() === '-ابداء') {
       if (!hasAdminCommandRole) {
         await message.reply('ما عندك صلاحية استخدام هذا الأمر.');
@@ -1779,8 +1779,8 @@ client.on(Events.MessageCreate, async message => {
       }
 
       await message.channel.send(
-        '__**تم تجهيز أقسام الوظائف بنجاح.**__\\n' +
-        '__**الوظائف التي تم تجهيزها: Pizza و Fishing و Wood و Mining.**__\\n' +
+        '__**تم تجهيز أقسام الوظائف بنجاح.**__\n' +
+        '__**الوظائف التي تم تجهيزها: Pizza و Fishing و Wood و Mining.**__\n' +
         '__**قسم Taxi لم يتم لمسه لأنه مجهز مسبقاً.**__'
       );
       return;
@@ -2219,7 +2219,7 @@ client.on(Events.InteractionCreate, async interaction => {
       }
 
       await safeReply(interaction,
-        `تمت إضافة العقار **${property.name}** بنجاح إلى نظام العقارات.\\nالنوع: **${type === 'house' ? 'منزل' : 'شقة'}**\\nالسعر: **${price.toLocaleString('en-US')}**\\n${panelUpdated ? 'وتم تحديث قائمة العقارات في الروم تلقائياً.' : 'أُضيف العقار، لكن تعذر تحديث اللوحة. أعد إرسال -لوحة-العقار بعد التأكد من صلاحيات البوت.'}`
+        `تمت إضافة العقار **${property.name}** بنجاح إلى نظام العقارات.\nالنوع: **${type === 'house' ? 'منزل' : 'شقة'}**\nالسعر: **${price.toLocaleString('en-US')}**\n${panelUpdated ? 'وتم تحديث قائمة العقارات في الروم تلقائياً.' : 'أُضيف العقار، لكن تعذر تحديث اللوحة. أعد إرسال -لوحة-العقار بعد التأكد من صلاحيات البوت.'}`
       );
       return;
     }
@@ -2321,7 +2321,7 @@ client.on(Events.InteractionCreate, async interaction => {
         const available = realEstateData.properties.filter(property => !property.ownerId);
         const embed = makePanelEmbed(
           available.length
-            ? `__**العقارات المتاحة حالياً: ${available.length}**__\\nاختر العقار الذي ترغب بشرائه من القائمة أدناه.`
+            ? `__**العقارات المتاحة حالياً: ${available.length}**__\nاختر العقار الذي ترغب بشرائه من القائمة أدناه.`
             : '__**لا توجد عقارات متاحة للبيع حالياً.**__',
           '__**قائمة العقارات المتاحة**__'
         );
@@ -2332,7 +2332,7 @@ client.on(Events.InteractionCreate, async interaction => {
       if (selected === 'owned') {
         const owned = realEstateData.properties.filter(property => property.ownerId === interaction.user.id);
         const description = owned.length
-          ? owned.map((property, index) => `__**${index + 1}. ${property.name} — ${property.price.toLocaleString('en-US')}**__`).join('\\n')
+          ? owned.map((property, index) => `__**${index + 1}. ${property.name} — ${property.price.toLocaleString('en-US')}**__`).join('\n')
           : '__**لا توجد عقارات مسجلة باسمك حتى الآن.**__';
         await interaction.reply({ embeds: [makePanelEmbed(description, '__**ممتلكاتي العقارية**__')], ephemeral: true });
         return;
@@ -2354,7 +2354,7 @@ client.on(Events.InteractionCreate, async interaction => {
         .setColor('#D60000')
         .setTitle(property.name)
         .setDescription(
-          `${property.description}\\n\\n**النوع: ${property.type === 'house' ? 'منزل' : 'شقة'}**\\n**السعر: ${Number(property.price).toLocaleString('en-US')}**`
+          `${property.description}\n\n**النوع: ${property.type === 'house' ? 'منزل' : 'شقة'}**\n**السعر: ${Number(property.price).toLocaleString('en-US')}**`
         )
         .setImage(property.imageUrl)
         .setFooter({ text: 'SOUTH TOWN | Real Estate' });
@@ -2386,7 +2386,7 @@ client.on(Events.InteractionCreate, async interaction => {
       }
       const balance = Number(account.balance) || 0;
       if (balance < price) {
-        await safeReply(interaction, `رصيدك غير كافٍ لشراء هذا العقار.\\nالسعر: **${price.toLocaleString('en-US')}**\\nرصيدك الحالي: **${balance.toLocaleString('en-US')}**`);
+        await safeReply(interaction, `رصيدك غير كافٍ لشراء هذا العقار.\nالسعر: **${price.toLocaleString('en-US')}**\nرصيدك الحالي: **${balance.toLocaleString('en-US')}**`);
         return;
       }
 
@@ -2405,7 +2405,7 @@ client.on(Events.InteractionCreate, async interaction => {
       await saveRealEstateData();
 
       const receipt = makePanelEmbed(
-        `__**تم شراء العقار وتسجيله باسمك بنجاح!**__\\n\\n__**العقار:**__ ${property.name}\\n__**المبلغ المدفوع:**__ ${price.toLocaleString('en-US')}\\n__**رقم الآيبان:**__ ${String(account.iban || 'غير متوفر')}\\n\\n━━━━━━━━━━━━━━━━\\n\\n__**${property.name}**__\\n__**النوع:**__ ${property.type === 'house' ? 'منزل' : 'شقة'}\\n__**السعر:**__ ${price.toLocaleString('en-US')}`,
+        `__**تم شراء العقار وتسجيله باسمك بنجاح!**__\n\n__**العقار:**__ ${property.name}\n__**المبلغ المدفوع:**__ ${price.toLocaleString('en-US')}\n__**رقم الآيبان:**__ ${String(account.iban || 'غير متوفر')}\n\n━━━━━━━━━━━━━━━━\n\n__**${property.name}**__\n__**النوع:**__ ${property.type === 'house' ? 'منزل' : 'شقة'}\n__**السعر:**__ ${price.toLocaleString('en-US')}`,
         '__**إيصال شراء عقار**__'
       );
       await interaction.update({ embeds: [receipt], components: [] });
@@ -5898,10 +5898,10 @@ client.login(process.env.TOKEN).catch(error => {
 
           const progressEmbed = makePanelEmbed(
             shift < 5
-              ? '__**أحسنت! انتهت نوبة عمل.**__\\n\\n' +
-                '__**يرجى الانتظار دقيقة حتى تنتهي النوبة التالية.**__\\n\\n' +
-                '__**الوظيفة:**__ ' + job.name + '\\n' +
-                '__**النوبات المنجزة:**__ ' + shift + ' / 5\\n' +
+              ? '__**أحسنت! انتهت نوبة عمل.**__\n\n' +
+                '__**يرجى الانتظار دقيقة حتى تنتهي النوبة التالية.**__\n\n' +
+                '__**الوظيفة:**__ ' + job.name + '\n' +
+                '__**النوبات المنجزة:**__ ' + shift + ' / 5\n' +
                 '__**الراتب بعد إكمال العمل:**__ 2,500    if (message.content.trim() === '-ابداء') {
       if (!hasAdminCommandRole) {
         await message.reply('ما عندك صلاحية استخدام هذا الأمر.');
@@ -5967,8 +5967,8 @@ client.login(process.env.TOKEN).catch(error => {
       }
 
       await message.channel.send(
-        '__**تم تجهيز أقسام الوظائف بنجاح.**__\\n' +
-        '__**الوظائف التي تم تجهيزها: Pizza و Fishing و Wood و Mining.**__\\n' +
+        '__**تم تجهيز أقسام الوظائف بنجاح.**__\n' +
+        '__**الوظائف التي تم تجهيزها: Pizza و Fishing و Wood و Mining.**__\n' +
         '__**قسم Taxi لم يتم لمسه لأنه مجهز مسبقاً.**__'
       );
       return;
@@ -6407,7 +6407,7 @@ client.on(Events.InteractionCreate, async interaction => {
       }
 
       await safeReply(interaction,
-        `تمت إضافة العقار **${property.name}** بنجاح إلى نظام العقارات.\\nالنوع: **${type === 'house' ? 'منزل' : 'شقة'}**\\nالسعر: **${price.toLocaleString('en-US')}**\\n${panelUpdated ? 'وتم تحديث قائمة العقارات في الروم تلقائياً.' : 'أُضيف العقار، لكن تعذر تحديث اللوحة. أعد إرسال -لوحة-العقار بعد التأكد من صلاحيات البوت.'}`
+        `تمت إضافة العقار **${property.name}** بنجاح إلى نظام العقارات.\nالنوع: **${type === 'house' ? 'منزل' : 'شقة'}**\nالسعر: **${price.toLocaleString('en-US')}**\n${panelUpdated ? 'وتم تحديث قائمة العقارات في الروم تلقائياً.' : 'أُضيف العقار، لكن تعذر تحديث اللوحة. أعد إرسال -لوحة-العقار بعد التأكد من صلاحيات البوت.'}`
       );
       return;
     }
@@ -6509,7 +6509,7 @@ client.on(Events.InteractionCreate, async interaction => {
         const available = realEstateData.properties.filter(property => !property.ownerId);
         const embed = makePanelEmbed(
           available.length
-            ? `__**العقارات المتاحة حالياً: ${available.length}**__\\nاختر العقار الذي ترغب بشرائه من القائمة أدناه.`
+            ? `__**العقارات المتاحة حالياً: ${available.length}**__\nاختر العقار الذي ترغب بشرائه من القائمة أدناه.`
             : '__**لا توجد عقارات متاحة للبيع حالياً.**__',
           '__**قائمة العقارات المتاحة**__'
         );
@@ -6520,7 +6520,7 @@ client.on(Events.InteractionCreate, async interaction => {
       if (selected === 'owned') {
         const owned = realEstateData.properties.filter(property => property.ownerId === interaction.user.id);
         const description = owned.length
-          ? owned.map((property, index) => `__**${index + 1}. ${property.name} — ${property.price.toLocaleString('en-US')}**__`).join('\\n')
+          ? owned.map((property, index) => `__**${index + 1}. ${property.name} — ${property.price.toLocaleString('en-US')}**__`).join('\n')
           : '__**لا توجد عقارات مسجلة باسمك حتى الآن.**__';
         await interaction.reply({ embeds: [makePanelEmbed(description, '__**ممتلكاتي العقارية**__')], ephemeral: true });
         return;
@@ -6542,7 +6542,7 @@ client.on(Events.InteractionCreate, async interaction => {
         .setColor('#D60000')
         .setTitle(property.name)
         .setDescription(
-          `${property.description}\\n\\n**النوع: ${property.type === 'house' ? 'منزل' : 'شقة'}**\\n**السعر: ${Number(property.price).toLocaleString('en-US')}**`
+          `${property.description}\n\n**النوع: ${property.type === 'house' ? 'منزل' : 'شقة'}**\n**السعر: ${Number(property.price).toLocaleString('en-US')}**`
         )
         .setImage(property.imageUrl)
         .setFooter({ text: 'SOUTH TOWN | Real Estate' });
@@ -6574,7 +6574,7 @@ client.on(Events.InteractionCreate, async interaction => {
       }
       const balance = Number(account.balance) || 0;
       if (balance < price) {
-        await safeReply(interaction, `رصيدك غير كافٍ لشراء هذا العقار.\\nالسعر: **${price.toLocaleString('en-US')}**\\nرصيدك الحالي: **${balance.toLocaleString('en-US')}**`);
+        await safeReply(interaction, `رصيدك غير كافٍ لشراء هذا العقار.\nالسعر: **${price.toLocaleString('en-US')}**\nرصيدك الحالي: **${balance.toLocaleString('en-US')}**`);
         return;
       }
 
@@ -6593,7 +6593,7 @@ client.on(Events.InteractionCreate, async interaction => {
       await saveRealEstateData();
 
       const receipt = makePanelEmbed(
-        `__**تم شراء العقار وتسجيله باسمك بنجاح!**__\\n\\n__**العقار:**__ ${property.name}\\n__**المبلغ المدفوع:**__ ${price.toLocaleString('en-US')}\\n__**رقم الآيبان:**__ ${String(account.iban || 'غير متوفر')}\\n\\n━━━━━━━━━━━━━━━━\\n\\n__**${property.name}**__\\n__**النوع:**__ ${property.type === 'house' ? 'منزل' : 'شقة'}\\n__**السعر:**__ ${price.toLocaleString('en-US')}`,
+        `__**تم شراء العقار وتسجيله باسمك بنجاح!**__\n\n__**العقار:**__ ${property.name}\n__**المبلغ المدفوع:**__ ${price.toLocaleString('en-US')}\n__**رقم الآيبان:**__ ${String(account.iban || 'غير متوفر')}\n\n━━━━━━━━━━━━━━━━\n\n__**${property.name}**__\n__**النوع:**__ ${property.type === 'house' ? 'منزل' : 'شقة'}\n__**السعر:**__ ${price.toLocaleString('en-US')}`,
         '__**إيصال شراء عقار**__'
       );
       await interaction.update({ embeds: [receipt], components: [] });
@@ -10074,7 +10074,7 @@ client.login(process.env.TOKEN).catch(error => {
   console.error('فشل تسجيل دخول البوت:', error);
 });
 
-              : '__**مبروك! أكملت جميع نوبات العمل الخمس بنجاح.**__\\n\\n' +
+              : '__**مبروك! أكملت جميع نوبات العمل الخمس بنجاح.**__\n\n' +
                 '__**جاري إيداع راتبك في حسابك البنكي.**__',
             '__**SOUTH TOWN | نظام العمل والنوبات**__'
           );
@@ -10100,11 +10100,11 @@ client.login(process.env.TOKEN).catch(error => {
         await saveBankData();
 
         const completedEmbed = makePanelEmbed(
-          '__**عزيزي العضو، تم إنهاء العمل بنجاح!**__\\n\\n' +
-          '__**عدد النوبات المنجزة:**__ 5 / 5\\n' +
-          '__**الوظيفة:**__ ' + job.name + '\\n' +
-          '__**الراتب المستلم:**__ 2,500$\\n' +
-          '__**تم إيداع الراتب في حسابك البنكي بنجاح.**__\\n' +
+          '__**عزيزي العضو، تم إنهاء العمل بنجاح!**__\n\n' +
+          '__**عدد النوبات المنجزة:**__ 5 / 5\n' +
+          '__**الوظيفة:**__ ' + job.name + '\n' +
+          '__**الراتب المستلم:**__ 2,500$\n' +
+          '__**تم إيداع الراتب في حسابك البنكي بنجاح.**__\n' +
           '__**رصيدك الحالي:**__ ' + currentAccount.balance.toLocaleString('en-US') + '    if (message.content.trim() === '-ابداء') {
       if (!hasAdminCommandRole) {
         await message.reply('ما عندك صلاحية استخدام هذا الأمر.');
@@ -10170,8 +10170,8 @@ client.login(process.env.TOKEN).catch(error => {
       }
 
       await message.channel.send(
-        '__**تم تجهيز أقسام الوظائف بنجاح.**__\\n' +
-        '__**الوظائف التي تم تجهيزها: Pizza و Fishing و Wood و Mining.**__\\n' +
+        '__**تم تجهيز أقسام الوظائف بنجاح.**__\n' +
+        '__**الوظائف التي تم تجهيزها: Pizza و Fishing و Wood و Mining.**__\n' +
         '__**قسم Taxi لم يتم لمسه لأنه مجهز مسبقاً.**__'
       );
       return;
@@ -10610,7 +10610,7 @@ client.on(Events.InteractionCreate, async interaction => {
       }
 
       await safeReply(interaction,
-        `تمت إضافة العقار **${property.name}** بنجاح إلى نظام العقارات.\\nالنوع: **${type === 'house' ? 'منزل' : 'شقة'}**\\nالسعر: **${price.toLocaleString('en-US')}**\\n${panelUpdated ? 'وتم تحديث قائمة العقارات في الروم تلقائياً.' : 'أُضيف العقار، لكن تعذر تحديث اللوحة. أعد إرسال -لوحة-العقار بعد التأكد من صلاحيات البوت.'}`
+        `تمت إضافة العقار **${property.name}** بنجاح إلى نظام العقارات.\nالنوع: **${type === 'house' ? 'منزل' : 'شقة'}**\nالسعر: **${price.toLocaleString('en-US')}**\n${panelUpdated ? 'وتم تحديث قائمة العقارات في الروم تلقائياً.' : 'أُضيف العقار، لكن تعذر تحديث اللوحة. أعد إرسال -لوحة-العقار بعد التأكد من صلاحيات البوت.'}`
       );
       return;
     }
@@ -10712,7 +10712,7 @@ client.on(Events.InteractionCreate, async interaction => {
         const available = realEstateData.properties.filter(property => !property.ownerId);
         const embed = makePanelEmbed(
           available.length
-            ? `__**العقارات المتاحة حالياً: ${available.length}**__\\nاختر العقار الذي ترغب بشرائه من القائمة أدناه.`
+            ? `__**العقارات المتاحة حالياً: ${available.length}**__\nاختر العقار الذي ترغب بشرائه من القائمة أدناه.`
             : '__**لا توجد عقارات متاحة للبيع حالياً.**__',
           '__**قائمة العقارات المتاحة**__'
         );
@@ -10723,7 +10723,7 @@ client.on(Events.InteractionCreate, async interaction => {
       if (selected === 'owned') {
         const owned = realEstateData.properties.filter(property => property.ownerId === interaction.user.id);
         const description = owned.length
-          ? owned.map((property, index) => `__**${index + 1}. ${property.name} — ${property.price.toLocaleString('en-US')}**__`).join('\\n')
+          ? owned.map((property, index) => `__**${index + 1}. ${property.name} — ${property.price.toLocaleString('en-US')}**__`).join('\n')
           : '__**لا توجد عقارات مسجلة باسمك حتى الآن.**__';
         await interaction.reply({ embeds: [makePanelEmbed(description, '__**ممتلكاتي العقارية**__')], ephemeral: true });
         return;
@@ -10745,7 +10745,7 @@ client.on(Events.InteractionCreate, async interaction => {
         .setColor('#D60000')
         .setTitle(property.name)
         .setDescription(
-          `${property.description}\\n\\n**النوع: ${property.type === 'house' ? 'منزل' : 'شقة'}**\\n**السعر: ${Number(property.price).toLocaleString('en-US')}**`
+          `${property.description}\n\n**النوع: ${property.type === 'house' ? 'منزل' : 'شقة'}**\n**السعر: ${Number(property.price).toLocaleString('en-US')}**`
         )
         .setImage(property.imageUrl)
         .setFooter({ text: 'SOUTH TOWN | Real Estate' });
@@ -10777,7 +10777,7 @@ client.on(Events.InteractionCreate, async interaction => {
       }
       const balance = Number(account.balance) || 0;
       if (balance < price) {
-        await safeReply(interaction, `رصيدك غير كافٍ لشراء هذا العقار.\\nالسعر: **${price.toLocaleString('en-US')}**\\nرصيدك الحالي: **${balance.toLocaleString('en-US')}**`);
+        await safeReply(interaction, `رصيدك غير كافٍ لشراء هذا العقار.\nالسعر: **${price.toLocaleString('en-US')}**\nرصيدك الحالي: **${balance.toLocaleString('en-US')}**`);
         return;
       }
 
@@ -10796,7 +10796,7 @@ client.on(Events.InteractionCreate, async interaction => {
       await saveRealEstateData();
 
       const receipt = makePanelEmbed(
-        `__**تم شراء العقار وتسجيله باسمك بنجاح!**__\\n\\n__**العقار:**__ ${property.name}\\n__**المبلغ المدفوع:**__ ${price.toLocaleString('en-US')}\\n__**رقم الآيبان:**__ ${String(account.iban || 'غير متوفر')}\\n\\n━━━━━━━━━━━━━━━━\\n\\n__**${property.name}**__\\n__**النوع:**__ ${property.type === 'house' ? 'منزل' : 'شقة'}\\n__**السعر:**__ ${price.toLocaleString('en-US')}`,
+        `__**تم شراء العقار وتسجيله باسمك بنجاح!**__\n\n__**العقار:**__ ${property.name}\n__**المبلغ المدفوع:**__ ${price.toLocaleString('en-US')}\n__**رقم الآيبان:**__ ${String(account.iban || 'غير متوفر')}\n\n━━━━━━━━━━━━━━━━\n\n__**${property.name}**__\n__**النوع:**__ ${property.type === 'house' ? 'منزل' : 'شقة'}\n__**السعر:**__ ${price.toLocaleString('en-US')}`,
         '__**إيصال شراء عقار**__'
       );
       await interaction.update({ embeds: [receipt], components: [] });
