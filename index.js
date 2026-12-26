@@ -1792,24 +1792,11 @@ client.on(Events.MessageCreate, async message => {
         return;
       }
 
-      const workAccessRoleId = '1586168065006247936';
-      const workPermissionOverwrites = [
-        {
-          id: message.guild.roles.everyone.id,
-          deny: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages]
-        },
-        {
-          id: workAccessRoleId,
-          allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.ReadMessageHistory],
-          deny: [PermissionFlagsBits.SendMessages]
-        }
-      ];
-
       const jobsToCreate = [
-        { key: 'pizza', display: 'Pizza', category: 'ST | Pizza' },
-        { key: 'fishing', display: 'Fishing', category: 'ST | Fishing' },
-        { key: 'wood', display: 'Wood', category: 'ST | Wood' },
-        { key: 'mining', display: 'Mining', category: 'ST | Mining' }
+        { key: 'pizza', display: 'Pizza', category: 'ST | Pizza', roleId: '1586168065006247936' },
+        { key: 'fishing', display: 'Fishing', category: 'ST | Fishing', roleId: '1586168296481497199' },
+        { key: 'wood', display: 'Wood', category: 'ST | Wood', roleId: '1586168606968774768' },
+        { key: 'mining', display: 'Mining', category: 'ST | Mining', roleId: '1586169058091339787' }
       ];
 
       await message.reply('بدأ إنشاء أقسام ورومات الوظائف...');
@@ -1818,6 +1805,18 @@ client.on(Events.MessageCreate, async message => {
       const skipped = [];
 
       for (const job of jobsToCreate) {
+        const workPermissionOverwrites = [
+          {
+            id: message.guild.roles.everyone.id,
+            deny: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages]
+          },
+          {
+            id: job.roleId,
+            allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.ReadMessageHistory],
+            deny: [PermissionFlagsBits.SendMessages]
+          }
+        ];
+
         let category = message.guild.channels.cache.find(channel =>
           channel.type === ChannelType.GuildCategory &&
           channel.name.toLowerCase() === job.category.toLowerCase()
