@@ -1681,40 +1681,106 @@ client.on(Events.MessageCreate, async message => {
 
     // نظام العمل: خمس نوبات، دقيقة لكل نوبة، ومكافأة موحدة
     if (message.content.trim() === '-عمل') {
-      const jobRoles = [
-        { key: 'taxi', name: 'سائق التكسي', roleId: '1586167897808445460' },
-        { key: 'pizza', name: 'توصيل البيتزا', roleId: '1586168065006247936' },
-        { key: 'fishing', name: 'صيد السمك', roleId: '1586168296481497199' },
-        { key: 'wood', name: 'تجميع الخشب', roleId: '1586168606968774768' },
-        { key: 'mining', name: 'استخراج المعادن', roleId: '1586169058091339787' }
-      ];
+      const allowedWorkChannels = new Set([
+        '1586187179150020748',
+        '1586189295033516065',
+        '1586189301929091143',
+        '1586189306123522099',
+        '1586189311617802310'
+      ]);
+      if (!allowedWorkChannels.has(message.channel.id)) {
+        await message.reply('هذا الأمر متاح فقط في رومات الوظائف المخصصة.');
+        return;
+      }
 
+      const jobRoles = [
+        { name: 'سائق التكسي', roleId: '1586167897808445460' },
+        { name: 'توصيل البيتزا', roleId: '1586168065006247936' },
+        { name: 'صيد السمك', roleId: '1586168296481497199' },
+        { name: 'تجميع الخشب', roleId: '1586168606968774768' },
+        { name: 'استخراج المعادن', roleId: '1586169058091339787' }
+      ];
       const member = message.member || await message.guild.members.fetch(message.author.id);
       const job = jobRoles.find(item => member.roles.cache.has(item.roleId));
-
       if (!job) {
         await message.reply('لازم تختار وظيفة من لوحة الوظائف أولاً حتى تقدر تبدأ العمل.');
         return;
       }
-
       if (activeWorkSessions.has(message.author.id)) {
         await message.reply('عندك دوام شغال بالفعل. انتظر حتى تكمل النوبات الخمس وتستلم راتبك.');
         return;
       }
-
-      const account = bankData.users[message.author.id];
-      if (!account) {
+      if (!bankData.users[message.author.id]) {
         await message.reply('ما عندك حساب بنكي في SOUTH Bank. أنشئ حسابك البنكي أولاً حتى تستلم راتبك.');
         return;
       }
 
       activeWorkSessions.set(message.author.id, true);
-      const workEmbed = makePanelEmbed(
-        '__**عزيزي العضو، تم بدء العمل.**__\n\n' +
-        '__**يرجى الانتظار دقيقة حتى تنتهي النوبة الحالية، ولديك 5 نوبات. بعد الانتهاء منها تستلم راتبك.**__\n\n' +
-        '__**الوظيفة:**__ ' + job.name + '\n' +
-        '__**النوبات المنجزة:**__ 0 / 5\n' +
-        '__**الراتب بعد إكمال العمل:**__ 2,500    if (message.content.trim() === '-ابداء') {
+      let workMessage = null;
+      try {
+        const initialEmbed = makePanelEmbed(
+          '__**عزيزي العضو، تم بدء العمل.**__\\n\\n' +
+          '__**يرجى الانتظار دقيقة حتى تنتهي النوبة الحالية، ولديك 5 نوبات. بعد الانتهاء منها تستلم راتبك.**__\\n\\n' +
+          '__**الوظيفة:**__ ' + job.name + '\\n' +
+          '__**النوبات المنجزة:**__ 0 / 5\\n' +
+          '__**الراتب بعد إكمال العمل:**__ 2,500$',
+          '__**SOUTH TOWN | نظام العمل والنوبات**__'
+        );
+        workMessage = await sendPanel(message.channel, { embeds: [initialEmbed] });
+
+        for (let shift = 1; shift <= 5; shift++) {
+          await new Promise(resolve => setTimeout(resolve, 60 * 1000));
+          const progressText = shift < 5
+            ? '__**أحسنت! انتهت نوبة عمل.**__\\n\\n' +
+              '__**يرجى الانتظار دقيقة حتى تنتهي النوبة التالية.**__\\n\\n' +
+              '__**الوظيفة:**__ ' + job.name + '\\n' +
+              '__**النوبات المنجزة:**__ ' + shift + ' / 5\\n' +
+              '__**الراتب بعد إكمال العمل:**__ 2,500$'
+            : '__**مبروك! أكملت جميع نوبات العمل الخمس بنجاح.**__\\n\\n' +
+              '__**جاري إيداع راتبك في حسابك البنكي.**__';
+          await workMessage.edit({
+            embeds: [makePanelEmbed(progressText, '__**SOUTH TOWN | نظام العمل والنوبات**__')]
+          });
+        }
+
+        const currentAccount = bankData.users[message.author.id];
+        if (!currentAccount) {
+          await workMessage.edit({ embeds: [makePanelEmbed('__**تعذر إيداع راتبك لأن حسابك البنكي غير موجود. يرجى مراجعة الإدارة.**__')] });
+          return;
+        }
+        currentAccount.balance = (Number(currentAccount.balance) || 0) + 2500;
+        bankData.transactions.push({
+          userId: message.author.id,
+          type: 'work_salary',
+          amount: 2500,
+          description: 'راتب خمس نوبات عمل - ' + job.name,
+          createdAt: Date.now()
+        });
+        await saveBankData();
+        await workMessage.edit({
+          embeds: [makePanelEmbed(
+            '__**عزيزي العضو، تم إنهاء العمل بنجاح!**__\\n\\n' +
+            '__**عدد النوبات المنجزة:**__ 5 / 5\\n' +
+            '__**الوظيفة:**__ ' + job.name + '\\n' +
+            '__**الراتب المستلم:**__ 2,500$\\n' +
+            '__**تم إيداع الراتب في حسابك البنكي بنجاح.**__\\n' +
+            '__**رصيدك الحالي:**__ ' + currentAccount.balance.toLocaleString('en-US') + '$'
+          )]
+        });
+      } catch (error) {
+        console.error('خطأ في نظام العمل:', error);
+        if (workMessage) {
+          await workMessage.edit({ embeds: [makePanelEmbed('__**حدث خطأ أثناء تنفيذ نوبات العمل. يرجى التواصل مع الإدارة.**__')] }).catch(() => {});
+        } else {
+          await message.reply('حدث خطأ أثناء بدء العمل. حاول مرة أخرى.').catch(() => {});
+        }
+      } finally {
+        activeWorkSessions.delete(message.author.id);
+      }
+      return;
+    }
+
+    if (message.content.trim() === '-ابداء') {
       if (!hasAdminCommandRole) {
         await message.reply('ما عندك صلاحية استخدام هذا الأمر.');
         return;
