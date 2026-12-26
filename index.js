@@ -1792,6 +1792,19 @@ client.on(Events.MessageCreate, async message => {
         return;
       }
 
+      const workAccessRoleId = '1586168065006247936';
+      const workPermissionOverwrites = [
+        {
+          id: message.guild.roles.everyone.id,
+          deny: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages]
+        },
+        {
+          id: workAccessRoleId,
+          allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.ReadMessageHistory],
+          deny: [PermissionFlagsBits.SendMessages]
+        }
+      ];
+
       const jobsToCreate = [
         { key: 'pizza', display: 'Pizza', category: 'ST | Pizza' },
         { key: 'fishing', display: 'Fishing', category: 'ST | Fishing' },
@@ -1814,12 +1827,19 @@ client.on(Events.MessageCreate, async message => {
           category = await message.guild.channels.create({
             name: job.category,
             type: ChannelType.GuildCategory,
-            reason: 'إنشاء قسم وظيفة في SOUTH TOWN'
+            permissionOverwrites: workPermissionOverwrites,
+            reason: 'إنشاء قسم وظيفة خاص في SOUTH TOWN'
           });
           created.push(job.category);
         } else {
           skipped.push(job.category);
         }
+
+        // تطبيق الخصوصية على القسم حتى تشمل القنوات التابعة له.
+        await category.permissionOverwrites.set(
+          workPermissionOverwrites,
+          'تقييد مشاهدة قسم الوظيفة على رتبة الوظيفة المحددة'
+        );
 
         const channelNames = [
           `st║${job.key} ﹣ rules`,
@@ -1834,13 +1854,20 @@ client.on(Events.MessageCreate, async message => {
             channel.name.toLowerCase() === channelName.toLowerCase()
           );
 
-          if (exists) continue;
+          if (exists) {
+            await exists.permissionOverwrites.set(
+              workPermissionOverwrites,
+              'تقييد مشاهدة وكتابة روم الوظيفة'
+            );
+            continue;
+          }
 
           await message.guild.channels.create({
             name: channelName,
             type: ChannelType.GuildText,
             parent: category.id,
-            reason: 'إنشاء رومات وظيفة في SOUTH TOWN'
+            permissionOverwrites: workPermissionOverwrites,
+            reason: 'إنشاء روم وظيفة خاص في SOUTH TOWN'
           });
         }
       }
