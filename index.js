@@ -1821,8 +1821,11 @@ client.on(Events.MessageCreate, async message => {
           },
           {
             id: job.roleId,
-            allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.ReadMessageHistory],
-            deny: [PermissionFlagsBits.SendMessages]
+            allow: [
+              PermissionFlagsBits.ViewChannel,
+              PermissionFlagsBits.ReadMessageHistory,
+              PermissionFlagsBits.SendMessages
+            ]
           }
         ];
 
